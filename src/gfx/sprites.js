@@ -675,6 +675,21 @@ function customSheet(scene, def) {
 
 // Genera la hoja de sprites de un personaje (+ silueta si se pide) y su retrato
 export function buildFighterTextures(scene, def, { shadow = false } = {}) {
+  // Las poses compartidas apuntan a la misma región de textura, sin duplicar la hoja.
+  const source = 'custom_' + def.id;
+  if (def.sprite?.atlas && scene.textures.exists(source)) {
+    const { frameW:w, frameH:h } = def.sprite;
+    const texture = scene.textures.get(source);
+    const slots = {punch:1,cpunch:1,special:1,upper:1,kick:2,jkick:2,sweep:2,crouch:3,
+      cblock:3,lose:3,ko:3,hit:4,dizzy:4};
+    const register = tex => FRAMES.forEach(f=>tex.add(f,0,(slots[f]||0)*w,0,w,h));
+    const key='f_'+def.id;
+    scene.textures.renameTexture(source,key);
+    register(texture);
+    if(shadow)register(scene.textures.addCanvas(key+'_sh',silhouette(texture.getSourceImage())));
+    def._frame={w,h,k:60/h,custom:true};
+    return;
+  }
   const custom = customSheet(scene, def);
   let c, fw = FW, fh = FH;
   if (custom) { ({ canvas: c, fw, fh } = custom); }
@@ -764,14 +779,30 @@ export function buildFxTextures(scene) {
     px(5, 0, 2, 12, cA); px(0, 5, 12, 2, cA); px(2, 2, 2, 2, cA); px(8, 2, 2, 2, cA); px(2, 8, 2, 2, cA); px(8, 8, 2, 2, cA);
     px(4, 4, 4, 4, cB); px(5, 1, 2, 2, cB); px(5, 9, 2, 2, cB); px(1, 5, 2, 2, cB); px(9, 5, 2, 2, cB);
   };
-  mk('spark', 12, 12, star('#ffb300', '#ffffff'));
-  mk('bspark', 12, 12, star('#4fc3ff', '#ffffff'));
+  for (const [key,color] of [['spark','#ff932b'],['bspark','#77caff']]) {
+    mk(key,36,36,ctx=>{
+      const g=ctx.createRadialGradient(18,18,0,18,18,18);
+      g.addColorStop(0,'#ffffff');
+      g.addColorStop(.2,color+'bb');
+      g.addColorStop(1,color+'00');
+      ctx.fillStyle=g;
+      ctx.fillRect(0,0,36,36);
+    });
+  }
   mk('dust', 6, 6, (ctx, px) => { px(1, 1, 4, 4, '#d9cbb0'); px(0, 2, 6, 2, '#d9cbb0'); px(2, 0, 2, 6, '#d9cbb0'); px(2, 2, 2, 2, '#fff7e6'); });
   mk('smoke', 6, 6, (ctx, px) => { px(1, 1, 4, 4, '#c8c8d0'); px(0, 2, 6, 2, '#c8c8d0'); px(2, 0, 2, 6, '#c8c8d0'); px(2, 2, 2, 2, '#f4f4f8'); });
   mk('px', 2, 2, (ctx, px) => px(0, 0, 2, 2, '#ffffff'));
   mk('dstar', 7, 7, (ctx, px) => { px(3, 0, 1, 7, '#140c1c'); px(0, 3, 7, 1, '#140c1c'); px(2, 2, 3, 3, '#140c1c'); px(3, 1, 1, 5, '#ffe14d'); px(1, 3, 5, 1, '#ffe14d'); px(3, 3, 1, 1, '#ffffff'); });
   mk('dcuffs', 14, 7, (ctx, px) => { for (const cx of [3, 10]) { px(cx - 3, 1, 6, 5, '#140c1c'); px(cx - 2, 2, 4, 3, '#c9d6e8'); px(cx - 1, 3, 2, 1, '#140c1c'); } px(6, 3, 2, 1, '#8a97a8'); });
-  mk('shadow', 32, 6, (ctx, px) => { px(4, 0, 24, 6, 'rgba(0,0,0,0.35)'); px(0, 1, 32, 4, 'rgba(0,0,0,0.35)'); });
+  mk('shadow', 55, 11, ctx => {
+    ctx.scale(5,1);
+    const gradient=ctx.createRadialGradient(5.5,5.5,0,5.5,5.5,5.5);
+    gradient.addColorStop(0,'rgba(1,4,10,.72)');
+    gradient.addColorStop(.55,'rgba(1,4,10,.45)');
+    gradient.addColorStop(1,'rgba(1,4,10,0)');
+    ctx.fillStyle=gradient;
+    ctx.fillRect(0,0,11,11);
+  });
   // nube de humo (granada de Óscar)
   mk('nubehumo', 40, 26, (ctx, px) => {
     const blob = (x, y, r, c) => { for (let yy = -r; yy <= r; yy++) { const w = Math.floor(Math.sqrt(r * r - yy * yy)); px(x - w, y + yy, w * 2, 1, c); } };

@@ -1,7 +1,8 @@
 import { PROTA, LADDER, byId, ESCENARIOS } from '../game/progress.js';
 import { portraitKey, shade, hexNum, ORIGIN_Y, spriteK } from '../gfx/sprites.js';
+import { itemIcon } from '../game/items.js';
 import { Sound } from '../audio/sound.js';
-import { txt, typewriter, fadeTo } from '../ui.js';
+import { txt, typewriter, fadeTo, rays } from '../ui.js';
 
 export class Versus extends Phaser.Scene {
   constructor() { super('Versus'); }
@@ -23,28 +24,29 @@ export class Versus extends Phaser.Scene {
     if (step && step.boss && !d.revealed) return this.bossIntro(p2);
     this.cameras.main.fadeIn(200);
 
-    const g = this.add.graphics();
-    const cA = hexNum(shade(p1.especial.color, -0.45)), cB = hidden ? 0x1a0a2a : hexNum(shade(p2.especial.color, -0.45));
-    g.fillStyle(cA, 1).fillPoints([{ x: 0, y: 0 }, { x: 270, y: 0 }, { x: 210, y: 270 }, { x: 0, y: 270 }], true);
-    g.fillStyle(cB, 1).fillPoints([{ x: 270, y: 0 }, { x: 480, y: 0 }, { x: 480, y: 270 }, { x: 210, y: 270 }], true);
-    for (let i = 0; i < 30; i++) g.fillStyle(0xffffff, 0.06).fillRect(0, i * 9, 480, 3);
-    g.lineStyle(4, 0xffffff, 1).lineBetween(270, 0, 210, 270);
-
-    const pl = this.add.image(-120, 108, portraitKey(this, p1)).setDisplaySize(120, 120);
-    const pr = this.add.image(600, 108, portraitKey(this, p2, hidden)).setDisplaySize(120, 120).setFlipX(!hidden);
+    const g=this.add.graphics();
+    g.fillStyle(hexNum(shade(p1.especial.color,-.50))).fillRect(0,0,480,270);
+    g.fillStyle(hexNum(shade(p2.especial.color,-.55))).fillPoints([{x:270,y:0},{x:480,y:0},{x:480,y:270},{x:210,y:270}],true);
+    for(let i=0;i<30;i++)g.fillStyle(0xffffff,.07).fillRect(0,i*9,480,3);
+    g.lineStyle(5,0x140c1c,1).lineBetween(270,0,210,270);
+    g.lineStyle(2,0xffedb5,1).lineBetween(270,0,210,270);
+    for(const x of [96,384]){
+      g.fillStyle(0x140c1c).fillRect(x-76,27,152,170);
+      g.lineStyle(1,0xffdc68).strokeRect(x-73,30,146,146);
+    }
+    const pl = this.add.image(-120, 103, portraitKey(this, p1)).setDisplaySize(144, 144);
+    const pr = this.add.image(600, 103, portraitKey(this, p2, hidden)).setDisplaySize(144, 144).setFlipX(!hidden);
     this.tweens.add({ targets: pl, x: 96, duration: 380, ease: 'Cubic.out' });
     this.tweens.add({ targets: pr, x: 384, duration: 380, ease: 'Cubic.out' });
-    // sprites de cuerpo entero delante del retrato
-    const sl = this.add.sprite(-60, 214, 'f_' + p1.id, 'idle0').setOrigin(0.5, ORIGIN_Y).setScale(1.6 * (p1.escala || 1) * spriteK(p1));
-    const sr = this.add.sprite(540, 214, 'f_' + p2.id + (hidden ? '_sh' : ''), 'idle0').setOrigin(0.5, ORIGIN_Y).setScale(1.6 * Math.min(1.2, p2.escala || 1) * spriteK(p2)).setFlipX(true);
-    this.tweens.add({ targets: sl, x: 162, duration: 420, delay: 120, ease: 'Cubic.out' });
-    this.tweens.add({ targets: sr, x: 318, duration: 420, delay: 120, ease: 'Cubic.out' });
-    let f = 0; this.time.addEvent({ delay: 320, loop: true, callback: () => { f ^= 1; sl.setFrame(f ? 'pres1' : 'pres0'); sr.setFrame(f ? 'pres0' : 'pres1'); } });
-
-    txt(this, 96, 182, p1.nombre, 12, '#ffffff');
-    txt(this, 384, 182, hidden ? '???' : p2.nombre, 12, '#ffffff');
+    txt(this, 96, 186, p1.nombre, 12, '#ffffff');
+    txt(this, 384, 186, hidden ? '???' : p2.nombre, 12, '#ffffff');
     if (d.sides) d.sides.forEach((s, i) => txt(this, i ? 384 : 96, 198, s.cpu ? 'CPU' : s.name, 8, s.cpu ? '#9ef0ff' : '#ffd23f'));
 
+    for (const [def,x] of [[p1,160],[p2,320]]) {
+      if(!def.item) continue;
+      const badge = itemIcon(this,def.id,x,160,34).setAlpha(0);
+      this.tweens.add({targets:badge,alpha:1,duration:150,delay:390});
+    }
     const vs = txt(this, 240, 108, 'VS', 32, '#ffd23f', { strokeThickness: 8 }).setScale(4).setAlpha(0);
     this.tweens.add({ targets: vs, scale: 1, alpha: 1, duration: 300, delay: 350, ease: 'Back.out', onStart: () => Sound.sfx('heavy') });
     this.tweens.add({ targets: vs, angle: { from: -4, to: 4 }, duration: 120, yoyo: true, repeat: -1, delay: 700 });
@@ -63,7 +65,7 @@ export class Versus extends Phaser.Scene {
   // aparición del jefe secreto: aviso, rayos, temblor y un gigante gritando
   bossIntro(def) {
     const cam = this.cameras.main;
-    this.add.rectangle(240, 135, 600, 300, 0x000000).setOrigin(0.5);
+    rays(this,0x570b26,0x1b0319,240,135);
     const warn = txt(this, 240, 70, '¡CUIDADO!', 24, '#ff2a2a', { strokeThickness: 6 });
     const sub = txt(this, 240, 100, 'SE ACERCA UN NUEVO RETADOR', 8, '#ffffff');
     this.tweens.add({ targets: [warn, sub], alpha: 0.1, duration: 180, yoyo: true, repeat: 6 });
@@ -88,13 +90,14 @@ export class Versus extends Phaser.Scene {
     this.time.delayedCall(2700, () => {
       bolt(150); this.time.delayedCall(180, () => bolt(340));
       // ¡revelado!
-      const real = this.add.sprite(240, 262, 'f_' + def.id, 'win0').setOrigin(0.5, ORIGIN_Y).setScale(3.2 * spriteK(def));
       sil.destroy();
-      let f = 0; this.time.addEvent({ delay: 200, loop: true, callback: () => { f ^= 1; if (real.active) real.setFrame(f ? 'win1' : 'win0'); } });
-      cam.shake(1200, 0.02);
-      const name = txt(this, 240, 40, def.nombre, 32, '#ffd23f', { strokeThickness: 8 }).setScale(3).setAlpha(0);
+      this.add.rectangle(240,152,180,180,0x140c1c).setStrokeStyle(2,0xffd23f);
+      const real=this.add.image(240,152,portraitKey(this,def)).setDisplaySize(160,160);
+      this.tweens.add({targets:real,displayWidth:175,displayHeight:175,duration:2800});
+      cam.shake(350,.009);
+      const name = txt(this, 240, 27, def.nombre, 32, '#ffd23f', { strokeThickness: 8 }).setScale(3).setAlpha(0);
       this.tweens.add({ targets: name, scale: 1, alpha: 1, duration: 350, ease: 'Back.out' });
-      txt(this, 240, 72, 'JEFE FINAL', 8, '#ff5a5a');
+      txt(this, 240, 56, 'JEFE FINAL', 8, '#ff5a5a');
       Sound.music('boss');
       const insult = (def.insultos || [def.frase])[0];
       const q = txt(this, 240, 252, '', 8, '#ffffff', { wrap: 460 });

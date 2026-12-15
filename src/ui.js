@@ -7,7 +7,7 @@ export const fix = (str) => String(str).replace(/[ÁÀ]/g, 'A').replace(/[ÉÈ]/
 
 export function txt(scene, x, y, str, size = 8, color = '#ffffff', opts = {}) {
   const t = scene.add.text(x, y, fix(str), {
-    fontFamily: FONT, fontSize: size + 'px', color,
+    resolution: 3, fontFamily: FONT, fontSize: size + 'px', color,
     stroke: opts.stroke || '#140c1c', strokeThickness: opts.strokeThickness ?? Math.max(2, Math.round(size / 4)),
     align: opts.align || 'center', lineSpacing: opts.lineSpacing ?? Math.round(size / 2),
     wordWrap: opts.wrap ? { width: opts.wrap } : undefined,

@@ -391,7 +391,7 @@ export function drawStage(scene, key, stage) {
       blob(80, 120, 26, '#ff3c8e'); blob(110, 110, 18, '#ffd23f'); blob(380, 128, 30, '#3dd6ff'); blob(350, 112, 16, '#7bff8a');
       ctx.font = '24px "Press Start 2P"'; ctx.textBaseline = 'top';
       ctx.fillStyle = '#140c1c'; ctx.fillText('MATEO', 166, 92); ctx.fillStyle = '#ffd23f'; ctx.fillText('MATEO', 163, 89);
-      ctx.font = '8px "Press Start 2P"'; ctx.fillStyle = '#ffffff'; ctx.fillText('AMIGO', 56, 116); ctx.fillText('FIGHTER', 344, 124);
+      ctx.font = '8px "Press Start 2P"'; ctx.fillStyle = '#ffffff'; ctx.fillText('MH', 56, 116); ctx.fillText('FIGHT CLUB', 344, 124);
       for (let i = 0; i < 30; i++) px(R() * W, 60 + R() * 140, 1, 4 + R() * 6, ['#ff3c8e', '#3dd6ff', '#ffd23f'][i % 3]);
       for (const x of [30, 450]) { px(x, 40, 3, 166, '#222'); px(x - 8, 38, 19, 4, '#222'); px(x - 6, 42, 15, 3, '#fff3b0'); }
       break;
@@ -410,7 +410,7 @@ export function drawStage(scene, key, stage) {
   if (stage.tema === 'plato') for (let x = 0; x < W; x += 24) px(x, FLOOR_Y, 12, H - FLOOR_Y, 'rgba(255,255,255,0.04)');
   if (stage.tema === 'dojo') for (let x = 0; x < W; x += 80) px(x, FLOOR_Y, 2, H - FLOOR_Y, '#7a6a3a');
 
-  scene.textures.addCanvas(key, c);
+  scene.textures.addCanvas(key, c).setFilter(Phaser.Textures.FilterMode.NEAREST);
 }
 
 function mix(a, b, t) {

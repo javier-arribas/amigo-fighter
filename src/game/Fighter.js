@@ -138,6 +138,7 @@ export class Fighter {
     if (sp.spawn && this.scene.hasProjectile(this)) return;
     this.meter -= METER_COST;
     this.atk = { ...sp, name: 'special', t: 0, hit: false, spawned: false, esp, slot, efecto: esp.efecto || null, icono: esp.icono || null };
+    if (esp.proyectil==='balon' || ['canals','oscar'].includes(esp.objeto)) this.atk.frame='kick';
     if (sp.spawn) this.atk.efecto = null;                       // el efecto lo lleva el proyectil
     if (this.atk.efecto === 'aturdir') this.atk.knockdown = false;
     if (esp.pre) { this.atk.pre = esp.pre; this.atk.startup += PRE_MS; }
@@ -260,6 +261,15 @@ export class Fighter {
     let flip = this.facing < 0;
     if (this.state === 'attack' && a && a.spin && a.phase === 'active') flip = Math.floor(a.t / 75) % 2 ? !flip : flip;
     s.setFlipX(flip);
+    if(this.def.sprite?.atlas){
+      const step = this.state==='walk', rest = ['idle','intro','win','walk'].includes(this.state);
+      const beat = Math.sin(this.animT/(step ? 79 : 275));
+      const scale = this.k*spriteK(this.def);
+      s.setScale(scale,scale*(rest ? 1 + beat*(step ? .023 : .009) : 1));
+      s.setAngle(this.facing*(step ? 3*beat : f==='block' ? 5 : 0));
+      s.x = this.x + (step ? this.facing*beat*1.6 : 0);
+      s.y = this.y;
+    }
     if (this.flash > 0) s.setTintFill(0xffffff);
     else if (this.inverted > 0 && Math.floor(this.animT / 90) % 3 === 0) s.setTint(0x3dff8a);
     else if (this.state === 'attack' && a && a.parry && a.phase === 'active' && Math.floor(a.t / 80) % 2) s.setTint(0xffe680);

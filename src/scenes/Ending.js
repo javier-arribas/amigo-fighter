@@ -18,11 +18,22 @@ export class Ending extends Phaser.Scene {
 
   victory() {
     rays(this, 0x5a1a7a, 0x1c0838, 240, 150);
-    const s = this.add.sprite(240, 300, 'f_' + PROTA.id, 'win0').setOrigin(0.5, ORIGIN_Y).setScale(3.2 * spriteK(PROTA));
+    const s = this.add.sprite(240, 300, 'f_' + PROTA.id, 'win0').setOrigin(0.5, ORIGIN_Y).setScale(1.65 * spriteK(PROTA));
+    const cup=this.add.image(278,125,'item_copa').setDisplaySize(35,35).setAlpha(0);
+    this.tweens.add({targets:cup,alpha:1,y:104,delay:720,duration:300});
     this.tweens.add({ targets: s, y: 160, duration: 700, ease: 'Back.out' });
+    const friends = LADDER.filter(step=>!step.boss);
+    friends.forEach(({def},i)=>{
+      const x=i<6 ? 34+(i%3)*51 : 305+(i-6)%4*46;
+      const y=i<6 ? 88+Math.floor(i/3)*50 : 88+Math.floor((i-6)/4)*50;
+      const card=this.add.container(x,-40).setAngle(i%2?5:-5);
+      card.add(this.add.rectangle(0,0,43,43,0xffe6b6));
+      card.add(this.add.image(0,0,portraitKey(this,def)).setDisplaySize(39,39));
+      this.tweens.add({targets:card,y,duration:410,delay:820+i*72,ease:'Back.out'});
+    });
     Sound.sfx('reveal');
-    const t = txt(this, 240, 30, '¡ENHORABUENA,', 12, '#ffffff').setAlpha(0);
-    const n = txt(this, 240, 56, PROTA.nombre + '!', 24, '#ffd23f', { strokeThickness: 6 }).setScale(3).setAlpha(0);
+    const t = txt(this, 240, 15, '¡ENHORABUENA,', 12, '#ffffff').setAlpha(0);
+    const n = txt(this, 240, 43, PROTA.nombre + '!', 24, '#ffd23f', { strokeThickness: 6 }).setScale(3).setAlpha(0);
     this.tweens.add({ targets: t, alpha: 1, duration: 300, delay: 500 });
     this.tweens.add({ targets: n, scale: 1, alpha: 1, duration: 400, delay: 700, ease: 'Back.out', onStart: () => { this.burst(); this.cameras.main.flash(300, 255, 255, 255); } });
     Sound.music('ending');

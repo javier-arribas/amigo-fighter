@@ -1,3 +1,5 @@
+import { itemIds } from '../game/items.js';
+import { portraitBackground } from '../gfx/skyline.js';
 import { ALL, PROTA, LADDER } from '../game/progress.js';
 import { buildFighterTextures, buildFxTextures, buildProjectileTextures, customSpriteConfig } from '../gfx/sprites.js';
 import { txt } from '../ui.js';
@@ -5,7 +7,10 @@ import { txt } from '../ui.js';
 export class Boot extends Phaser.Scene {
   constructor() { super('Boot'); }
   preload() {
+    this.cameras.main.setOrigin(0,0).setZoom(3);
     txt(this, 240, 135, 'CARGANDO...', 8);
+    this.load.image('items', 'assets/objetos.webp');
+    this.load.image('cover', 'assets/juanval.webp');
     this.load.on('loaderror', () => {});
     ALL.forEach(c => {
       if (c.foto) this.load.image('foto_' + c.id, c.foto);
@@ -16,9 +21,18 @@ export class Boot extends Phaser.Scene {
     });
   }
   create() {
+    const atlas = this.textures.get('items').getSourceImage();
+    itemIds.forEach((id,i)=>{
+      const tile = document.createElement('canvas');
+      tile.width = tile.height = 256;
+      tile.getContext('2d').drawImage(atlas, (i%4)*256, Math.floor(i/4)*256, 256,256, 0,0,256,256);
+      this.textures.addCanvas('item_'+id,tile).setFilter(Phaser.Textures.FilterMode.LINEAR);
+    });
+    this.textures.get('cover').setFilter(Phaser.Textures.FilterMode.LINEAR);
+    ALL.forEach(c=>portraitBackground(this,c));
     buildFxTextures(this);
     ALL.forEach(c => { buildFighterTextures(this, c, { shadow: c.id === LADDER[LADDER.length - 1].def.id }); buildProjectileTextures(this, c); });
-    this.textures.each(t => { if (/^(foto_|fximg_|custom_)/.test(t.key)) t.setFilter(Phaser.Textures.FilterMode.NEAREST); });
+    this.textures.each(t => { if (/^(foto_|fximg_|custom_)/.test(t.key)) t.setFilter(Phaser.Textures.FilterMode.LINEAR); });
     // Atajos de pruebas:
     //   ?escena=Fight&rival=tadeo[&jugador=wark][&auto=1]   combate versus directo
     //   ?escena=Fight&modo=historia&idx=3                    combate n.º 3 de la historia

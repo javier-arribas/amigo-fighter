@@ -1,4 +1,4 @@
-import { Boot } from './scenes/Boot.js';
+﻿import { Boot } from './scenes/Boot.js';
 import { Title } from './scenes/Title.js';
 import { Intro } from './scenes/Intro.js';
 import { Mapa } from './scenes/Mapa.js';
@@ -15,16 +15,22 @@ import { Gallery } from './scenes/Gallery.js';
 import * as SPR from './gfx/sprites.js';
 
 async function start() {
-  try { await Promise.race([document.fonts.load('8px "Press Start 2P"'), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
+  await document.fonts.load('8px "Press Start 2P"').catch(()=>{});
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
-    width: 480, height: 270,
-    pixelArt: true,
+    width: 1440, height: 810,
+    pixelArt: false, antialias: true, roundPixels: false,
     backgroundColor: '#05020c',
     input: { activePointers: 4 },
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    scene: [Boot, Title, Intro, Mapa, VersusSelect, Opciones, Versus, Fight, Ending, Credits, Online, Sala, Cuadro, Gallery],
+    scene: [Boot, Title, Intro, Mapa, VersusSelect, Opciones, Versus, Fight, Ending, Credits, Online, Sala, Cuadro, Gallery].map(Scene => class extends Scene {
+      // El mundo conserva las coordenadas originales. La cámara renderiza a 3x.
+      create(...args) {
+        this.cameras.main.setOrigin(0,0).setZoom(3);
+        super.create(...args);
+      }
+    }),
   });
   window.__game = game; window.__net = Net; window.__sprites = SPR;   // para pruebas y herramientas
   Net.game = game;
@@ -63,6 +69,7 @@ const installUI = {
 };
 window.__installUI = installUI;
 
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || window.isSecureContext && location.protocol === 'http:')) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
 }
+

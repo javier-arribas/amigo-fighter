@@ -1,3 +1,4 @@
+import { corner } from '../game/corner.js';
 import { PROTA, JEFE, LADDER, Save, byId, difficulty, ESCENARIOS } from '../game/progress.js';
 import { drawStage, GROUND_Y } from '../gfx/stages.js';
 import { portraitKey, PROJ, projKind, hexNum, spriteK, ORIGIN_Y } from '../gfx/sprites.js';
@@ -19,6 +20,7 @@ export class Fight extends Phaser.Scene {
   create() {
     this.going = false; this.leaving = false; this.kbArrows = null; this.optRow = 0; this.paused = false;
     const cfg = this.cfg;
+    this.step = null;
     this.mode = cfg.mode === 'versus' ? 'versus' : cfg.mode === 'online' && Net.online ? 'online' : 'historia';
     this.netRole = this.mode === 'online' ? Net.role : null;       // 'host' simula · 'guest' solo pinta
     let p1def, p2def, stage, level;
@@ -32,25 +34,30 @@ export class Fight extends Phaser.Scene {
       p1def = PROTA; p2def = this.step.def;
       this.hidden = false;
       stage = p2def.escenario;
-      level = difficulty(this.step);
+      level = Math.max(.15,difficulty(this.step) - Math.min(5,cfg.losses || 0)*.13);
     } else {
       p1def = byId(cfg.p1Id) || PROTA; p2def = byId(cfg.p2Id) || LADDER[0].def;
       this.hidden = false;
       stage = (cfg.stage > 0 && ESCENARIOS[cfg.stage - 1]) || p2def.escenario;
       level = cfg.cpu ?? 0.45;
     }
+    this.ally = this.mode === 'historia' ? corner(cfg.idx) : null;
+    this.targetWins = this.mode === 'historia' && !this.step.boss ? 1 : WINS;
     this.opp = p2def;
     this.cameras.main.fadeIn(250);
 
     const stKey = 'stage_' + stage.tema + '_' + stage.nombre;
     drawStage(this, stKey, stage);
-    this.add.image(240, 135, stKey).setDepth(0);
+    this.add.image(240, 135, stKey).setDisplaySize(480,270).setDepth(0);
 
+
+    if (this.ally) p1def = {...p1def, especial2:this.ally.def.item};
     this.p1 = new Fighter(this, p1def, 150, 1);
     this.p2 = new Fighter(this, p2def, 330, -1, { hidden: this.hidden });
     this.mirror = p1def === p2def;
     this.ai = new AI(level);
     if (this.mode !== 'online') this.p2.pow *= 0.85 + 0.45 * level;      // la CPU difícil pega más
+    this.baseStats = [this.p1,this.p2].map(f=>[f,f.pow,f.spd]);
     this.autoAI = new URLSearchParams(location.search).has('auto') ? new AI(0.9) : null;   // demo: la CPU juega por ti
     this.noInput = emptyInput();
     this.touch = this.sys.game.device.input.touch;
@@ -110,9 +117,8 @@ export class Fight extends Phaser.Scene {
       this[name] = (...a) => { if (!this.recDepth) this.netEv.push([name, ...map(a)]); this.recDepth++; try { return orig(...a); } finally { this.recDepth--; } };
     };
     rec('banner', a => a); rec('spark', a => a); rec('explosion', a => a); rec('dust', a => a);
-    rec('popup', a => [F(a[0]), a[1], a[2]]);
     rec('onSpecial', a => [F(a[0]), a[0].def.especial2 && a[1] === a[0].def.especial2 ? 2 : 1, a[2] && a[2].pre ? 1 : 0]);
-    rec('bubble', a => [F(a[0]), a[1]]); rec('lightning', a => [F(a[0])]);
+    rec('lightning', a => [F(a[0])]);
     const sfx0 = Sound.sfx, scene = this;
     Sound.sfx = function (n) { if (!scene.recDepth) scene.netEv.push(['sfx', n]); return sfx0.call(Sound, n); };
     const cam = this.cameras.main, sh = cam.shake, fl = cam.flash;
@@ -202,9 +208,7 @@ export class Fight extends Phaser.Scene {
       case 'sfx': Sound.sfx(a[0]); break;
       case 'shake': this.cameras.main.shake(...a); break;
       case 'flash': this.cameras.main.flash(...a); break;
-      case 'popup': this.popup(F[a[0]], a[1], a[2]); break;
       case 'onSpecial': { const f = F[a[0]]; this.onSpecial(f, f.especialDe(a[1]), a[2] ? { pre: true, remote: true } : null); break; }
-      case 'bubble': this.bubble(F[a[0]], a[1]); break;
       case 'lightning': this.lightning(F[a[0]]); break;
       case 'banner': case 'spark': case 'explosion': case 'dust': this[n](...a); break;
     }
@@ -213,6 +217,8 @@ export class Fight extends Phaser.Scene {
   // ---------------- rondas ----------------
   startRound() {
     this.round++;
+    if (this.baseStats) this.baseStats.forEach(([f,pow,spd])=>{f.pow=pow;f.spd=spd;});
+    this.allyReady = !!this.ally;
     this.p1.reset(150, 1); this.p2.reset(330, -1);
     if (this.mirror) this.p2.sprite.setTint(0xa8c4ff);
     this.projectiles.forEach(p => p.sprite.destroy()); this.projectiles = [];
@@ -222,8 +228,8 @@ export class Fight extends Phaser.Scene {
     const first = this.round === 1;
     this.p1.introPose = this.p2.introPose = first;     // pose de presentación de cada uno
     this.p1.animT = 0; this.p2.animT = 210;
-    const final = this.wins[0] === WINS - 1 && this.wins[1] === WINS - 1;
-    this.banner(final ? 'RONDA FINAL' : 'RONDA ' + this.round, 16, '#ffffff', 650);
+    const final = this.wins[0] === this.targetWins - 1 && this.wins[1] === this.targetWins - 1;
+    this.banner(this.targetWins===1 ? 'RONDA ÚNICA' : final ? 'RONDA FINAL' : 'RONDA ' + this.round, 16, '#ffffff', 650);
     Sound.sfx('round');
     this.time.delayedCall(first ? 1500 : 1000, () => {
       this.banner('¡A PELEAR!', 24, '#ffd23f', 700);
@@ -244,7 +250,7 @@ export class Fight extends Phaser.Scene {
       if (w && w.state !== 'ko') { w.state = 'win'; w.vx = 0; w.atk = null; w.animT = 0; }
       // quien pierde el combate entero se queda en su pose de derrota
       const l = winnerIdx >= 0 ? [this.p2, this.p1][winnerIdx] : null;
-      const decide = winnerIdx >= 0 && this.wins[winnerIdx] >= WINS;
+      const decide = winnerIdx >= 0 && this.wins[winnerIdx] >= this.targetWins;
       if (l && decide && l.onGround) { l.state = 'lose'; l.vx = 0; l.atk = null; l.invuln = 0; }
       if (winnerIdx === 0) {
         const perfect = this.p1.hp === this.p1.maxHp;
@@ -253,8 +259,8 @@ export class Fight extends Phaser.Scene {
       else this.banner('EMPATE', 12, '#ffffff', 1200);
     });
     this.time.delayedCall(3300, () => {
-      if (this.wins[0] >= WINS) this.matchEnd(true);
-      else if (this.wins[1] >= WINS) this.matchEnd(false);
+      if (this.wins[0] >= this.targetWins) this.matchEnd(true);
+      else if (this.wins[1] >= this.targetWins) this.matchEnd(false);
       else this.startRound();
     });
   }
@@ -263,9 +269,7 @@ export class Fight extends Phaser.Scene {
     this.phase = 'over';
     this.controls.setVisible(false);
     if (this.mode === 'online') {
-      const w = won ? this.p1 : this.p2;
       Sound.sfx('win');
-      this.bubble(w, w.def.gana || '¡Gané!');
       this.time.delayedCall(3200, () => Net.resultado(won ? 0 : 1, this.cfg.matchId));
       return;
     }
@@ -283,18 +287,18 @@ export class Fight extends Phaser.Scene {
   // pantalla animada al acabar el combate: ¡VICTORIA! o HAS PERDIDO
   resultScreen(won, onDone) {
     const c = this.add.container(0, 0).setDepth(940);
-    const W = this.scale.width, X0 = -(W - 480) / 2;
+    const W = 480, X0 = -(W - 480) / 2;
     const winner = won ? this.p1 : this.p2, loser = won ? this.p2 : this.p1;
     const bg = this.add.rectangle(240, 135, W + 4, 274, won ? 0x2a1a00 : 0x1a0004, 0).setOrigin(0.5);
     c.add(bg);
     this.tweens.add({ targets: bg, fillAlpha: 0.88, duration: 300 });
-    // rayos de fondo
-    const rays = this.add.graphics(); c.add(rays);
-    const rc = won ? 0xffd23f : 0xff2030;
-    for (let i = 0; i < 16; i++) { const a0 = i / 16 * Math.PI * 2; rays.fillStyle(rc, i % 2 ? 0.12 : 0.05).slice(0, 0, 600, a0, a0 + Math.PI / 16, false).fillPath(); }
-    rays.x = 240; rays.y = 150; rays.setAlpha(0);
-    this.tweens.add({ targets: rays, alpha: 1, duration: 400 });
-    this.tweens.add({ targets: rays, angle: 360, duration: 12000, repeat: -1 });
+    const spokes=this.add.graphics().setPosition(240,145);
+    for(let i=0;i<16;i++){
+      const a=i*Math.PI/8;
+      spokes.fillStyle(won?0xffd23f:0xff2030,.12).fillTriangle(0,0,420*Math.cos(a),420*Math.sin(a),420*Math.cos(a+.1),420*Math.sin(a+.1));
+    }
+    c.add(spokes);
+    this.tweens.add({targets:spokes,angle:360,duration:15000,repeat:-1});
     // el ganador en su pose de victoria; el perdedor, hundido
     const wk = Math.min(winner.k * 1.25, 2.6) * spriteK(winner.def), lk = loser.k * spriteK(loser.def) * 0.9;
     const ws = this.add.sprite(won ? 150 : 330, 300, winner.texKey, 'win0').setOrigin(0.5, ORIGIN_Y).setScale(wk).setFlipX(!won);
@@ -330,6 +334,8 @@ export class Fight extends Phaser.Scene {
   advance() {
     const idx = this.cfg.idx;
     Save.data.next = Math.max(Save.data.next, idx + 1);
+    if (!this.step.boss) Save.data.ally = this.opp.id;
+    else Save.data.done = true;
     Save.save();
     if (idx + 1 >= LADDER.length) return fadeTo(this, 'Ending');
     fadeTo(this, 'Mapa', { justBeat: idx });
@@ -342,7 +348,8 @@ export class Fight extends Phaser.Scene {
     g.fillStyle(0x140c1c, 1).fillRect(20, 170, 440, 80);
     g.lineStyle(2, 0xffd23f, 1).strokeRect(20, 170, 440, 80);
     const img = this.add.image(62, 210, portraitKey(this, who, hidden)).setDisplaySize(64, 64);
-    const name = txt(this, 104, 184, hidden ? '???' : who.nombre, 8, '#ffd23f', { ox: 0 });
+    const joined = this.mode === 'historia' && !this.step.boss && this.wins[0] >= this.targetWins;
+    const name = txt(this, 104, 184, hidden ? '???' : who.nombre + (joined ? ' SE UNE A TU ESQUINA' : ''), 8, '#ffd23f', { ox: 0 });
     const t = txt(this, 104, 200, '', 8, '#ffffff', { ox: 0, oy: 0, align: 'left', wrap: 340, lineSpacing: 6 });
     const hint = txt(this, 440, 240, '▶', 8, '#9ef0ff').setAlpha(0);
     c.add([g, img, name, t, hint]);
@@ -374,12 +381,16 @@ export class Fight extends Phaser.Scene {
     c.add(this.add.rectangle(240, 135, 480, 270, 0x000000, 0.7));
     c.add(txt(this, 240, 70, 'HAS PERDIDO', 16, '#ff3b3b'));
     c.add(txt(this, 240, 110, '¿CONTINUAR?', 12, '#ffffff'));
-    let n = 9;
-    const num = txt(this, 240, 150, '9', 32, '#ffd23f'); c.add(num);
-    const tick = this.time.addEvent({ delay: 1000, loop: true, callback: () => { n--; Sound.sfx('select'); if (n < 0) { tick.remove(); fadeTo(this, 'Title'); } else num.setText(String(n)); } });
-    c.add(button(this, 240, 210, '¡SÍ, OTRA VEZ!', () => { tick.remove(); this.scene.restart(this.cfg); }, { w: 180, h: 30, size: 8 }));
-    c.add(button(this, 240, 246, 'SALIR', () => { tick.remove(); fadeTo(this, 'Title'); }, { w: 100, h: 22, color: 0x555577 }));
-    if (this.autoAI) this.time.delayedCall(1500, () => { tick.remove(); this.scene.restart(this.cfg); });
+    const retry = () => {
+      if(this.going)return;
+      this.going=true;
+      this.scene.restart({...this.cfg,losses:(this.cfg.losses||0)+1});
+    };
+    button(this,240,148,'REVANCHA',retry,{w:200,h:30}).setDepth(951);
+    button(this,240,188,'VOLVER AL MAPA',()=>fadeTo(this,'Mapa'),{w:200,h:30,color:0x28598a}).setDepth(951);
+    button(this,240,228,'MENÚ',()=>fadeTo(this,'Title'),{w:130,h:26,color:0x555577}).setDepth(951);
+    this.input.keyboard?.once('keydown-ENTER',retry);
+    if(this.autoAI)this.time.delayedCall(1500,retry);
   }
 
   togglePause() {
@@ -403,17 +414,13 @@ export class Fight extends Phaser.Scene {
     this.tweens.add({ targets: t, scale: 1, alpha: 1, duration: 180, ease: 'Back.out' });
     this.tweens.add({ targets: t, alpha: 0, scale: 1.3, duration: 200, delay: life, onComplete: () => t.destroy() });
   }
-  popup(f, str, color) {
-    const t = txt(this, f.x, f.y - 62 * f.k, str, 8, color, { depth: 912, strokeThickness: 3 });
-    t.x = Phaser.Math.Clamp(t.x, t.width / 2 + 4, 476 - t.width / 2);
-    this.tweens.add({ targets: t, y: t.y - 22, alpha: 0, duration: 900, delay: 300, onComplete: () => t.destroy() });
-  }
   spark(x, y, blocked, big) {
-    const s = this.add.image(x, y, blocked ? 'bspark' : 'spark').setDepth(700).setScale(big ? 3 : 2).setAngle(Math.random() * 90);
-    this.tweens.add({ targets: s, scale: big ? 5 : 3.5, alpha: 0, angle: s.angle + 45, duration: 180, onComplete: () => s.destroy() });
+    const s = this.add.image(x, y, blocked ? 'bspark' : 'spark').setDepth(700).setScale(big ? 1 : .65).setAngle(Math.random() * 90);
+    this.tweens.add({ targets: s, scale: big ? 1.65 : 1.15, alpha: 0, angle: s.angle + 45, duration: 180, onComplete: () => s.destroy() });
     for (let i = 0; i < (big ? 10 : 5); i++) {
       const p = this.add.image(x, y, 'px').setDepth(700).setTint(blocked ? 0x9fe0ff : 0xffe066);
       const a = Math.random() * Math.PI * 2, d = 20 + Math.random() * 30;
+      p.setRotation(a).setScale(2.5,.4);
       this.tweens.add({ targets: p, x: x + Math.cos(a) * d, y: y + Math.sin(a) * d, alpha: 0, duration: 260, onComplete: () => p.destroy() });
     }
   }
@@ -438,11 +445,7 @@ export class Fight extends Phaser.Scene {
     this.freeze = 240;
     const hidden = f === this.p2 && this.hidden;
     const nombre = hidden ? '???' : (/^[¡¿]/.test(esp.nombre) ? esp.nombre : '¡' + esp.nombre + '!');
-    const t = txt(this, f.x, f.y - 150, nombre, 8, hidden ? '#b05cff' : esp.color, { depth: 910, strokeThickness: 3 });
-    t.x = Phaser.Math.Clamp(f.x, t.width / 2 + 6, 480 - t.width / 2 - 6);
-    t.setScale(0.3);
-    this.tweens.add({ targets: t, scale: 1, duration: 150, ease: 'Back.out' });
-    this.tweens.add({ targets: t, y: t.y - 20, alpha: 0, duration: 500, delay: 700, onComplete: () => t.destroy() });
+    if (!hidden) this.specialPanel(f, esp, nombre);
     const flash = this.add.rectangle(240, 135, 480, 270, hexNum(esp.color), 0.25).setDepth(690);
     this.tweens.add({ targets: flash, alpha: 0, duration: 300, onComplete: () => flash.destroy() });
     // aura alrededor del luchador (larga y palpitante si hay pose previa, p. ej. RABIA PERUANA)
@@ -457,23 +460,35 @@ export class Fight extends Phaser.Scene {
         if (atk.remote ? this.time.now - t0 > 520 : (f.state !== 'attack' || f.atk !== atk || atk.phase === 'recovery')) { ev.remove(); this.tweens.add({ targets: aura, alpha: 0, scale: 1.6, duration: 200, onComplete: () => aura.destroy() }); }
       } });
     } else this.tweens.add({ targets: aura, scaleX: 1.4, scaleY: 1.2, alpha: 0, duration: 380, onComplete: () => aura.destroy() });
-    if (esp.grito && !hidden) this.bubble(f, esp.grito);
     if (esp.rayo) this.time.delayedCall(120, () => this.lightning(f));
     if (esp.tipo === 'parada') Sound.sfx('parada');
     else if (['embiste', 'gancho', 'giro', 'lanzaCarga'].includes(esp.tipo)) Sound.sfx('sp_' + (esp.tipo === 'lanzaCarga' ? 'embiste' : esp.tipo));
   }
-  // bocadillo con una frase (gritos de los especiales)
-  bubble(f, str) {
-    const t = txt(this, 0, 0, str, 8, '#140c1c', { depth: 916, strokeThickness: 0 });
-    const w = t.width + 10, h = t.height + 8;
-    const x = Phaser.Math.Clamp(f.x, w / 2 + 4, 476 - w / 2), y = Math.max(h / 2 + 58, f.y - 76 * f.k);
-    const g = this.add.graphics().setDepth(915);
-    g.fillStyle(0xffffff, 1).fillRoundedRect(x - w / 2, y - h / 2, w, h, 4);
-    g.lineStyle(2, 0x140c1c, 1).strokeRoundedRect(x - w / 2, y - h / 2, w, h, 4);
-    g.fillStyle(0xffffff, 1).fillTriangle(f.x - 4, y + h / 2 - 1, f.x + 4, y + h / 2 - 1, f.x, y + h / 2 + 6);
-    t.setPosition(x, y);
-    this.time.delayedCall(1500, () => this.tweens.add({ targets: [g, t], alpha: 0, duration: 250, onComplete: () => { g.destroy(); t.destroy(); } }));
+  // El nombre y el retrato entran juntos y permanecen anclados al lateral.
+  specialPanel(f, esp, nombre) {
+    const left = f === this.p1;
+    const sign = left ? 1 : -1;
+    const side = left ? 'leftPanel' : 'rightPanel';
+    if (this[side]?.active) {
+      this.tweens.killTweensOf(this[side]);
+      this[side].destroy();
+    }
+    const panel = this.add.container(left ? -250 : 730,81).setDepth(905);
+    this[side] = panel;
+    if (left && this.allyCard?.active) this.allyCard.y = 126;
+    const stripe = this.add.graphics();
+    stripe.fillStyle(0x140c1c,.95).fillRect(left ? 0 : -216,-22,216,44);
+    stripe.fillStyle(hexNum(esp.color)).fillRect(left ? 0 : -216,20,216,3);
+    stripe.fillTriangle(sign*216,-22,sign*235,-22,sign*216,23);
+    const img = this.add.image(sign*36,4,portraitKey(this,f.def)).setDisplaySize(72,72).setFlipX(!left);
+    const fw = img.frame.width;
+    img.setCrop(0,Math.round(fw*.14),fw,Math.round(fw*.61));
+    const label = txt(this,sign*144,0,nombre,8,'#fff4ce',{strokeThickness:2});
+    label.setScale(Math.min(1,138/label.width));
+    panel.add([stripe,img,label]);
+    this.tweens.add({targets:panel,x:left?0:480,duration:110,hold:740,yoyo:true,onComplete:()=>panel.destroy()});
   }
+
   // rayo que cae del cielo (FURIA DEL OLIMPO)
   lightning(f) {
     Sound.sfx('rayo');
@@ -490,8 +505,8 @@ export class Fight extends Phaser.Scene {
   hasProjectile(f) { return this.projectiles.some(p => p.owner === f && !p.info.static); }
   spawnProjectile(f, esp = f.def.especial, slot = 1) {
     const k = f.k;
-    const kind = projKind(esp), info = PROJ[kind] || PROJ.bola;
-    const img = 'fximg_' + f.def.id + (slot === 2 ? '_2' : '');
+    const kind = projKind(esp), info = esp.vuelo || PROJ[kind] || PROJ.bola;
+    const img = esp.objeto ? 'item_'+esp.objeto : kind==='balon' ? 'item_balon' : 'fximg_' + f.def.id + (slot === 2 ? '_2' : '');
     const custom = this.textures.exists(img);                 // proyectil PNG propio (cohete, barra de pan...)
     const key = custom ? img : 'pr_' + f.def.id + (slot === 2 ? '_2' : '');
     if (!this.textures.exists(key)) return;
@@ -590,19 +605,6 @@ export class Fight extends Phaser.Scene {
     }
   }
 
-  // insultos en mitad del combate (Justo y quien tenga `insultos` en el roster)
-  taunts(delta, force) {
-    [this.p1, this.p2].forEach(f => {
-      const list = f.def.insultos; if (!list || !list.length || f.hp <= 0) return;
-      if (f.tauntT == null) f.tauntT = 2500 + Math.random() * 2000;
-      f.tauntT -= delta;
-      if (f.tauntT <= 0 || force === f) {
-        f.tauntT = 4200 + Math.random() * 3800;
-        this.bubble(f, list[Math.floor(Math.random() * list.length)]);
-      }
-    });
-  }
-
   // ---------------- golpes ----------------
   checkHit(att, def) {
     const hb = att.getHitbox(); if (!hb) return;
@@ -615,17 +617,16 @@ export class Fight extends Phaser.Scene {
     this.onHitFx(att, def, res, ix, iy, false, wasStunned);
   }
   onHitFx(att, def, res, x, y, proj, wasStunned) {
-    if (res === 'parada') { Sound.sfx('parada'); this.spark(x, y, true, true); this.freeze = 90; this.popup(def, def.atk && def.atk.counter ? '¡' + ((def.def.especial2 && def.def.especial2.tipo === 'parada') ? def.def.especial2.nombre : 'PARADÓN') + '!' : '¡PARADÓN!', '#ffd23f'); return; }
+    if (res === 'parada') { Sound.sfx('parada'); this.spark(x, y, true, true); this.freeze = 90; return; }
     if (res === 'block') { Sound.sfx('block'); this.spark(x, y, true, false); this.freeze = 50; return; }
     att.meter = Math.min(100, att.meter + 9);
-    if (att.def.insultos && Math.random() < 0.3 && (att.tauntT || 0) < 3000) this.taunts(0, att);
     const heavy = def.state === 'down' || proj || (att.atk && att.atk.name === 'special');
     Sound.sfx(heavy ? 'heavy' : (att.atk && att.atk.sfx) || 'hit');
     this.spark(x, y, false, heavy);
     this.freeze = heavy ? 110 : 70;
     if (heavy) this.cameras.main.shake(140, 0.01);
-    if (def.state === 'dizzy') { this.popup(def, '¡MAREADO!', '#ffe14d'); Sound.sfx('dizzy'); }
-    if (def.inverted > 2700) { this.popup(def, '¡HACKEADO!', '#3dff8a'); Sound.sfx('p_glitch'); }
+    if (def.state === 'dizzy') { Sound.sfx('dizzy'); }
+    if (def.inverted > 2700) { Sound.sfx('p_glitch'); }
     if (att === this.p1) {
       this.combo = wasStunned ? this.combo + 1 : 1;
       if (this.combo >= 2) {
@@ -635,6 +636,22 @@ export class Fight extends Phaser.Scene {
         this.tweens.add({ targets: this.comboTxt, alpha: 0, duration: 300, delay: 900 });
       }
     }
+  }
+
+  callAlly() {
+    this.allyReady = false;
+    const {def,label,apply}=this.ally;
+    apply(this.p1,this.p2);
+    this.freeze=400;
+    Sound.sfx('confirm');
+    const card=this.add.container(-240,this.leftPanel?.active ? 126 : 77).setDepth(810);
+    this.allyCard=card;
+    card.add(this.add.rectangle(119,0,238,37,0x140c1c,.96));
+    card.add(this.add.rectangle(119,18,238,2,0x52ffbf));
+    card.add(this.add.image(19,0,portraitKey(this,def)).setDisplaySize(36,36));
+    card.add(txt(this,44,-7,def.nombre,8,'#52ffbf',{ox:0}));
+    card.add(txt(this,44,7,label,8,'#ffffff',{ox:0}));
+    this.tweens.add({targets:card,x:0,duration:130,hold:1300,yoyo:true,onComplete:()=>card.destroy()});
   }
 
   separate() {
@@ -703,7 +720,7 @@ export class Fight extends Phaser.Scene {
     this.p2.sprite.setDepth(this.p2.state === 'attack' ? 11 : 10);
 
     if (fighting) {
-      this.taunts(delta);
+      if(this.allyReady && this.p1.hp>0 && this.p2.hp>0 && this.p1.hp*2<=this.p1.maxHp) this.callAlly();
       this.timerAcc += dt;
       if (this.timerAcc >= 1) { this.timerAcc -= 1; this.time_ = Math.max(0, this.time_ - 1); }
       if (this.p1.hp <= 0 || this.p2.hp <= 0) {
@@ -717,6 +734,7 @@ export class Fight extends Phaser.Scene {
 
   drawHud() {
     const g = this.hud; g.clear();
+    g.fillStyle(0x140c1c,.43).fillRect(0,0,480,56);
     const W = 190, H = 10, Y = 12;
     const bar = (x0, f, right) => {
       const r = Math.max(0, f.hp / f.maxHp), gr = Math.max(0, f.ghostHp / f.maxHp);
@@ -729,7 +747,7 @@ export class Fight extends Phaser.Scene {
       g.fillStyle(0xffffff, 0.35).fillRect(right ? x0 : x0 + W - w, Y, w, 2);
     };
     bar(20, this.p1, false); bar(270, this.p2, true);
-    for (let i = 0; i < WINS; i++) {
+    for (let i = 0; i < this.targetWins; i++) {
       g.fillStyle(i < this.wins[0] ? 0xffd23f : 0x333344, 1).fillCircle(206 - i * 12, 34, 4);
       g.fillStyle(i < this.wins[1] ? 0xffd23f : 0x333344, 1).fillCircle(274 + i * 12, 34, 4);
     }

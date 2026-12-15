@@ -1,7 +1,39 @@
 // Generado por tools/build_sw.py
-const CACHE = 'amigo-fighter-20261215184811';
+const CACHE = 'amigo-fighter-20261215195614';
 const FILES = [
   "./",
+  "./assets/juanval.webp",
+  "./assets/objetos.webp",
+  "./assets/retratos/arturo.webp",
+  "./assets/retratos/canals.webp",
+  "./assets/retratos/cardenas.webp",
+  "./assets/retratos/diego.webp",
+  "./assets/retratos/fayos.webp",
+  "./assets/retratos/fer.webp",
+  "./assets/retratos/javi.webp",
+  "./assets/retratos/juanval.webp",
+  "./assets/retratos/justo.webp",
+  "./assets/retratos/mateo.webp",
+  "./assets/retratos/miguel.webp",
+  "./assets/retratos/oscar.webp",
+  "./assets/retratos/perico.webp",
+  "./assets/retratos/tadeo.webp",
+  "./assets/retratos/wark.webp",
+  "./assets/sprites/arturo.webp",
+  "./assets/sprites/canals.webp",
+  "./assets/sprites/cardenas.webp",
+  "./assets/sprites/diego.webp",
+  "./assets/sprites/fayos.webp",
+  "./assets/sprites/fer.webp",
+  "./assets/sprites/javi.webp",
+  "./assets/sprites/juanval.webp",
+  "./assets/sprites/justo.webp",
+  "./assets/sprites/mateo.webp",
+  "./assets/sprites/miguel.webp",
+  "./assets/sprites/oscar.webp",
+  "./assets/sprites/perico.webp",
+  "./assets/sprites/tadeo.webp",
+  "./assets/sprites/wark.webp",
   "./css/style.css",
   "./fonts/press-start-2p.woff2",
   "./icons/apple-touch-icon.png",
@@ -17,7 +49,10 @@ const FILES = [
   "./src/game/AI.js",
   "./src/game/Controls.js",
   "./src/game/Fighter.js",
+  "./src/game/corner.js",
+  "./src/game/items.js",
   "./src/game/progress.js",
+  "./src/gfx/skyline.js",
   "./src/gfx/sprites.js",
   "./src/gfx/stages.js",
   "./src/main.js",
@@ -39,5 +74,5 @@ const FILES = [
   "./src/ui.js"
 ];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('amigo-fighter-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => { if (e.request.method !== 'GET') return; e.respondWith(caches.match(e.request, { ignoreSearch: true }).then(r => r || fetch(e.request))); });

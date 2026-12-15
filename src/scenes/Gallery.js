@@ -18,7 +18,7 @@ export class Gallery extends Phaser.Scene {
     this.show();
     const go = (d) => { this.idx = (this.idx + d + ALL.length) % ALL.length; this.show(); };
     if (this.input.keyboard) { this.input.keyboard.on('keydown-RIGHT', () => go(1)); this.input.keyboard.on('keydown-LEFT', () => go(-1)); }
-    this.input.on('pointerup', (p) => { if (p.y > 20 && p.y < 245) go(p.x > 240 ? 1 : -1); });
+    this.input.on('pointerup', (p) => { if (p.worldY > 20 && p.worldY < 245) go(p.worldX > 240 ? 1 : -1); });
     button(this, 446, 10, 'MENÚ', () => fadeTo(this, 'Title'), { w: 56, h: 16, color: 0x555577 });
   }
   show() {

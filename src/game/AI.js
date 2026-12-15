@@ -32,7 +32,12 @@ export class AI {
     const tw = opp.x > me.x ? 'right' : 'left', away = tw === 'right' ? 'left' : 'right';
     const e1 = me.def.especial, e2 = me.def.especial2;
     const canSp = me.meter >= METER_COST;
-    const pick = (tipos) => (tipos.includes(e1.tipo) ? 1 : e2 && tipos.includes(e2.tipo) ? 2 : 0);
+    const preferItem = e2?.objeto && Math.random() < 0.45;
+    const pick = tipos => {
+      if (preferItem && tipos.includes(e2.tipo)) return 2;
+      if (tipos.includes(e1.tipo)) return 1;
+      return e2 && tipos.includes(e2.tipo) ? 2 : 0;
+    };
     const sp = (slot) => { this.press('special'); this.holdFor(slot === 2 ? { down: true } : {}, 60); for (const k in I.held) I.held[k] = !!this.hold[k]; return I; };
     const rnd = Math.random;
 

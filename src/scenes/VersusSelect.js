@@ -117,7 +117,7 @@ export class VersusSelect extends Phaser.Scene {
     const b = this.big[k];
     this.bigDef[k] = c;
     if (c) { b.setTexture('f_' + c.id, won ? 'win0' : 'idle0').clearTint().setScale(2.1 * Math.min(1.1, c.escala || 1) * spriteK(c)); }
-    else { b.setTexture('f_' + PROTA.id, 'idle0').setTintFill(0x2a1f48).setScale(2.1); }
+    else { b.setTexture('f_' + PROTA.id, 'idle0').setTintFill(0x2a1f48).setScale(2.1*spriteK(PROTA)); }
   }
 
   setPhase(p) {

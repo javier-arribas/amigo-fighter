@@ -25,7 +25,7 @@ export const byId = (id) => ALL.find(c => c.id === id);
 export function difficulty(step) {
   if (step.boss) return 1;
   const i = RIVALES.indexOf(step.def);
-  return 0.42 + 0.5 * (i / Math.max(1, RIVALES.length - 1));
+  return 0.25 + 0.60 * (i / Math.max(1, RIVALES.length - 1));
 }
 
 export const DIFICULTADES = [
@@ -37,7 +37,7 @@ export const DIFICULTADES = [
 
 const KEY = 'amigoFighter_v2';
 const clone = (o) => JSON.parse(JSON.stringify(o));
-const DEFAULT = { next: 0, done: false, vs: { p1: null, p2: null, stage: 0, dif: 1 } };
+const DEFAULT = { next: 0, ally: null, done: false, vs: { p1: null, p2: null, stage: 0, dif: 1 } };
 export const Save = {
   data: clone(DEFAULT),
   load() {
@@ -46,7 +46,7 @@ export const Save = {
     return this.data;
   },
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) {} },
-  newGame() { this.data.next = 0; this.save(); },
+  newGame() { this.data.next = 0; this.data.ally = null; this.save(); },
   wipe() { this.data = clone(DEFAULT); this.save(); },
 };
 Save.load();

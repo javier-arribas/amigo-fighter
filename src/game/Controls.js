@@ -37,7 +37,7 @@ export class Controls {
       { k: 'special', x: 404, y: 148, r: 22, label: '★', col: 0xffd23f },
     ];
     this.g = s.add.graphics().setDepth(900).setScrollFactor(0);
-    this.labels = this.btns.map(b => s.add.text(b.x, b.y + 1, b.label, { fontFamily: '"Press Start 2P"', fontSize: '12px', color: '#ffffff' }).setOrigin(0.5).setDepth(901).setAlpha(0.9));
+    this.labels = this.btns.map(b => s.add.text(b.x, b.y + 1, b.label, { fontFamily: '"Press Start 2P"', resolution: 3, fontSize: '12px', color: '#ffffff' }).setOrigin(0.5).setDepth(901).setAlpha(0.9));
     this.knob = { x: 0, y: 0 };
   }
 
@@ -48,7 +48,7 @@ export class Controls {
     const ptrs = s.input.manager.pointers;
     for (const p of ptrs) {
       if (!p.isDown) continue;
-      const x = p.x, y = p.y;
+      const {x,y} = s.cameras.main.getWorldPoint(p.x,p.y);
       if (x < 220 && y > 90) {
         // cruceta flotante: la mitad izquierda entera sirve
         let dx = x - this.pad.x, dy = y - this.pad.y;
@@ -73,18 +73,18 @@ export class Controls {
     const g = this.g; g.clear();
     const { x, y, r } = this.pad;
     g.fillStyle(0x000000, 0.28).fillCircle(x, y, r + 6);
-    g.lineStyle(2, 0xffffff, 0.35).strokeCircle(x, y, r + 6);
+    g.lineStyle(1.5, 0xffffff, 0.35).strokeCircle(x, y, r + 6);
     g.fillStyle(0xffffff, 0.15);
     g.fillTriangle(x - r + 2, y, x - r + 12, y - 7, x - r + 12, y + 7);
     g.fillTriangle(x + r - 2, y, x + r - 12, y - 7, x + r - 12, y + 7);
     g.fillTriangle(x, y - r + 2, x - 7, y - r + 12, x + 7, y - r + 12);
     g.fillTriangle(x, y + r - 2, x - 7, y + r - 12, x + 7, y + r - 12);
     g.fillStyle(0xffffff, 0.55).fillCircle(x + this.knob.x, y + this.knob.y, 17);
-    g.lineStyle(2, 0x000000, 0.4).strokeCircle(x + this.knob.x, y + this.knob.y, 17);
+    g.lineStyle(1.5, 0x000000, 0.4).strokeCircle(x + this.knob.x, y + this.knob.y, 17);
     for (const b of this.btns) {
       g.fillStyle(0x000000, 0.35).fillCircle(b.x + 2, b.y + 3, b.r);
       g.fillStyle(b.col, b.down ? 0.95 : 0.45).fillCircle(b.x, b.y + (b.down ? 2 : 0), b.r);
-      g.lineStyle(2, 0xffffff, b.down ? 0.9 : 0.5).strokeCircle(b.x, b.y + (b.down ? 2 : 0), b.r);
+      g.lineStyle(1.5, 0xffffff, b.down ? 0.9 : 0.5).strokeCircle(b.x, b.y + (b.down ? 2 : 0), b.r);
     }
   }
 
