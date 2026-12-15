@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>Amigo Fighter</title>
+  <meta name="claude:search" content="Juego de lucha arcade retro en pixel art, estilo Street Fighter, para jugar en el móvil en horizontal con cruceta táctil y botones. Vas derrotando rivales uno a uno hasta un jefe final secreto. Música chiptune y escenarios pixel art.">
+  <meta name="theme-color" content="#1c0838">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-fullscreen">
+  <meta name="apple-mobile-web-app-title" content="Amigo Fighter">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="game"></div>
+  <div id="install"><span></span><button>INSTALAR APP</button><b class="x">✕</b></div>
+  <div id="rotate"><div class="phone"></div><p>GIRA EL MÓVIL</p></div>
+  <script src="lib/phaser.min.js"></script>
+  <script src="lib/peerjs.min.js"></script>
+  <script src="lib/qrcode.js"></script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

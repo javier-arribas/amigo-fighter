@@ -1,0 +1,15 @@
+@font-face { font-family: "Press Start 2P"; src: url("../fonts/press-start-2p.woff2") format("woff2"); font-display: block; }
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #05020c; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+#game { position: fixed; inset: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+body::before { content: "."; font-family: "Press Start 2P"; position: absolute; opacity: 0; }
+#rotate { display: none; position: fixed; inset: 0; z-index: 10; background: #1c0838; color: #ffd23f; font-family: "Press Start 2P", monospace; font-size: 14px; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+#rotate .phone { width: 40px; height: 70px; border: 4px solid #ffd23f; border-radius: 8px; margin-bottom: 24px; animation: rot 1.6s ease-in-out infinite; }
+@keyframes rot { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+@media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+.net-input { position: fixed; z-index: 5; box-sizing: border-box; margin: 0; padding: 0 6px; border: 2px solid #ffd23f; border-radius: 0; background: #140c1c; color: #ffffff; font-family: "Press Start 2P", monospace; text-align: center; outline: none; -webkit-user-select: text; user-select: text; touch-action: manipulation; }
+.net-input::placeholder { color: #6a5a8a; }
+.net-input:focus { border-color: #3dd6ff; }
+#install { display: none; position: fixed; z-index: 6; left: 50%; bottom: max(6px, env(safe-area-inset-bottom)); transform: translateX(-50%); align-items: center; gap: 10px; padding: 6px 10px; background: rgba(20, 12, 28, 0.92); border: 2px solid #ffd23f; color: #ffffff; font-family: "Press Start 2P", monospace; font-size: 8px; white-space: nowrap; touch-action: manipulation; }
+#install button { font-family: inherit; font-size: 8px; padding: 6px 8px; background: #2ecc71; color: #fff; border: 2px solid #fff; cursor: pointer; }
+#install .x { cursor: pointer; color: #a08ac0; padding: 4px; }
