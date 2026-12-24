@@ -3,6 +3,7 @@ import { corner } from '../game/corner.js';
 import { PROTA, LADDER, Save } from '../game/progress.js';
 import { portraitKey } from '../gfx/sprites.js';
 import { Sound } from '../audio/sound.js';
+import { Cam } from '../camara/juego.js';
 import { txt, button, fadeTo, muteButton, rays } from '../ui.js';
 
 export class Mapa extends Phaser.Scene {
@@ -113,6 +114,7 @@ export class Mapa extends Phaser.Scene {
     txt(this,344,208,'VS '+nx.nombre,8,'#ffd23f');
     button(this,344,236,'¡A LUCHAR!',()=>this.fight(),{w:136,h:32,color:0xe94560});
     button(this,447,236,'MENÚ',()=>fadeTo(this,'Title'),{w:54,h:32,color:0x555577});
+    if (Cam.alCruz(this, () => this.fight(), false)) txt(this, 344, 260, 'O BRAZOS EN CRUZ', 8, '#ffd23f').setScale(0.75);
     muteButton(this, 462, 16);
     if (this.input.keyboard) this.time.delayedCall(200, () => { this.input.keyboard.on('keydown-ENTER', () => this.fight()); this.input.keyboard.on('keydown-J', () => this.fight()); });
   }

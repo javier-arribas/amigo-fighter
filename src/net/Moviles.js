@@ -1,0 +1,62 @@
+// Dos móviles como cámaras: el ordenador es la pantalla y cada móvil reconoce a un jugador.
+// Por la red solo viajan acciones (puño, patada...), nunca vídeo ni puntos del cuerpo.
+const PREFIJO = 'mhfc-cam-';
+export const K = ['left', 'right', 'up', 'down', 'punch', 'kick', 'special'];
+export const GOLPES = ['up', 'punch', 'kick', 'special'];   // se cuentan, para no perder ninguno
+const PULSO = 130, CADUCA = 1200;
+// el código va en el QR y es imposible de adivinar: solo entra quien lo escanea
+const codigo = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
+const nuevo = () => ({ conn: null, h: 0, c: null, pulso: {}, t: 0, visto: false, cal: null });
+
+export const Moviles = {
+  peer: null, code: null, lados: [nuevo(), nuevo()], alCambiar: null, alGolpe: null,
+
+  abrir() {
+    this.cerrar(); this.code = codigo();
+    return new Promise((bien, mal) => {
+      const peer = this.peer = new window.Peer(PREFIJO + this.code, { debug: 0 });
+      const limite = setTimeout(() => mal(new Error('sin respuesta')), 15000);
+      peer.on('open', () => { clearTimeout(limite); bien(); });
+      peer.on('error', e => { clearTimeout(limite); mal(e); });
+      peer.on('disconnected', () => { try { peer.reconnect(); } catch (e) {} });
+      peer.on('connection', c => this.entra(c));
+    });
+  },
+  enlace(i) { return new URL('mando.html', location.href).href.split(/[?#]/)[0] + '#' + this.code + (i + 1); },
+  entra(conn) {
+    const i = conn.metadata?.j;
+    if (i !== 0 && i !== 1) return conn.close();
+    conn.on('open', () => {
+      const viejo = this.lados[i].conn;
+      this.lados[i] = { ...nuevo(), conn };
+      viejo?.close();                                        // el mismo móvil que vuelve a entrar
+      this.alCambiar?.();
+    });
+    conn.on('data', d => { if (this.lados[i].conn === conn) this.recibe(this.lados[i], d); });
+    conn.on('close', () => { if (this.lados[i].conn === conn) { this.lados[i] = nuevo(); this.alCambiar?.(); } });
+    conn.on('error', () => {});
+  },
+  recibe(L, d) {
+    if (!d || typeof d !== 'object') return;
+    if (d.t === 'e' && Array.isArray(d.c)) {
+      const t = performance.now(); let especial = false;
+      L.h = d.h | 0; L.t = t; L.visto = !!d.v;
+      const c = GOLPES.map((_, j) => d.c[j] | 0);
+      if (L.c) GOLPES.forEach((k, j) => { if (c[j] > L.c[j]) { L.pulso[k] = t + PULSO; if (k === 'special') especial = true; } });
+      L.c = c;
+      if (especial) this.alGolpe?.();
+    } else if (d.t === 'cal') { L.cal = { p: Math.min(1, Math.max(0, +d.p || 0)), m: String(d.m).slice(0, 10) }; }
+  },
+  conectado(i) { return !!this.lados[i].conn?.open; },
+  todos() { return this.conectado(0) && this.conectado(1); },
+  enviar(m) { this.lados.forEach(L => { if (L.conn?.open) L.conn.send(m); }); },
+  calibrar() { this.lados.forEach(L => { L.cal = null; }); this.enviar({ t: 'calibra' }); },
+  acciones(i) {
+    const L = this.lados[i], t = performance.now();
+    if (!L.conn || t - L.t > CADUCA) return null;           // sin noticias: se sueltan los mandos
+    const r = {};
+    K.forEach((k, j) => { r[k] = GOLPES.includes(k) ? (L.pulso[k] || 0) > t : !!(L.h & (1 << j)); });
+    return r;
+  },
+  cerrar() { try { this.peer?.destroy(); } catch (e) {} this.peer = null; this.lados = [nuevo(), nuevo()]; this.alGolpe = this.alCambiar = null; },
+};

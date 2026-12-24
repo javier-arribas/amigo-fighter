@@ -3,12 +3,13 @@ import { Save, LADDER, storyInProgress } from '../game/progress.js';
 
 import { skyline } from '../gfx/skyline.js';
 import { Sound } from '../audio/sound.js';
-import { txt, button, fadeTo, muteButton } from '../ui.js';
+import { txt, button, fadeTo, muteButton, camButton, elegir } from '../ui.js';
+import { Cam } from '../camara/juego.js';
 
 export class Title extends Phaser.Scene {
   constructor() { super('Title'); }
   create() {
-    this.cameras.main.fadeIn(300);
+    this.cameras.main.fadeIn(300); this.yendo = false;
 
     skyline(this);
     const cover=this.add.image(480,270,'cover').setOrigin(1);
@@ -33,25 +34,36 @@ export class Title extends Phaser.Scene {
   showMenu() {
     const items = [
       [storyInProgress() ? 'CONTINUAR HISTORIA' : 'MODO HISTORIA', () => this.story(), 0xe94560],
-      ['VERSUS', () => fadeTo(this, 'VersusSelect'), 0x3d7eff],
+      ['VERSUS CPU', () => fadeTo(this, 'VersusSelect', { amigo: false }), 0x3d7eff],
+      ['2 JUGADORES EN VIVO', () => this.dosJugadores(), 0xe67e22],
       ['ONLINE / TORNEO', () => fadeTo(this, 'Online'), 0x2ecc71],
       ['OPCIONES', () => fadeTo(this, 'Opciones'), 0x555577],
     ];
     this.btns = items.map(([label, fn, col], i) => {
-      const b = button(this, 105, 139 + i * 30, label, fn, { color: col, w: 164, h: 25 });
+      const b = button(this, 105, 126 + i * 26, label, fn, { color: col, w: 172, h: 22 });
       b.setAlpha(0); this.tweens.add({ targets: b, alpha: 1, duration: 200, delay: i * 80 });
       return { b, fn };
     });
+    this.btns.push({ fn: camButton(this, 105, 126 + items.length * 26, { w: 172, h: 22 }).pulsa });
     // teclado: flechas + Enter/J
     this.sel = 0;
-    const mark = txt(this, 14, 139, '▶', 8, '#ffd23f');
-    const upd = () => { mark.y = 139 + this.sel * 30; };
+    const mark = txt(this, 9, 126, '▶', 8, '#ffd23f');
+    const upd = () => { mark.y = 126 + this.sel * 26; };
     if (this.input.keyboard) {
-      this.input.keyboard.on('keydown-UP', () => { this.sel = (this.sel + 3) % 4; upd(); Sound.sfx('select'); });
-      this.input.keyboard.on('keydown-DOWN', () => { this.sel = (this.sel + 1) % 4; upd(); Sound.sfx('select'); });
+      this.input.keyboard.on('keydown-UP', () => { this.sel = (this.sel + this.btns.length - 1) % this.btns.length; upd(); Sound.sfx('select'); });
+      this.input.keyboard.on('keydown-DOWN', () => { this.sel = (this.sel + 1) % this.btns.length; upd(); Sound.sfx('select'); });
       const go = () => { Sound.init(); Sound.sfx('confirm'); this.btns[this.sel].fn(); };
       this.time.delayedCall(150, () => { this.input.keyboard.on('keydown-ENTER', go); this.input.keyboard.on('keydown-J', go); });
     }
+  }
+
+  // dos personas en la misma pantalla: con un móvil cada una o ante la misma cámara
+  async dosJugadores() {
+    if (this.yendo) return; this.yendo = true;
+    const como = await elegir('¿CÓMO OS VE EL JUEGO?', ['DOS MÓVILES (RECOMENDADO)', 'LA CÁMARA DE ESTE APARATO', 'VOLVER']);
+    const ok = como === 0 ? await Cam.conectarMoviles() : como === 1 ? await Cam.encender() : false;
+    this.yendo = false;
+    if (ok && this.sys.isActive()) fadeTo(this, 'VersusSelect', { amigo: true });
   }
 
   story() {

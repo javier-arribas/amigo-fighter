@@ -1,4 +1,5 @@
-// Entrada unificada: teclado + controles táctiles (cruceta virtual + 3 botones)
+// Entrada unificada: teclado + controles táctiles (cruceta virtual + 3 botones) + cámara
+import { Cam } from '../camara/juego.js';
 const KEYS = ['left', 'right', 'up', 'down', 'punch', 'kick', 'special'];
 
 export function emptyInput() {
@@ -8,12 +9,14 @@ export function emptyInput() {
 }
 
 export class Controls {
-  constructor(scene, { touch }) {
+  // jugador: a quién mira la cámara (0 o 1) · teclado: false para el segundo jugador
+  constructor(scene, { touch, jugador = 0, teclado = true }) {
+    this.jugador = jugador;
     this.scene = scene;
     this.input = emptyInput();
     this.prev = {};
     const K = Phaser.Input.Keyboard.KeyCodes;
-    const kb = scene.input.keyboard;
+    const kb = teclado && scene.input.keyboard;
     this.keys = kb ? {
       left: [kb.addKey(K.LEFT), kb.addKey(K.A)],
       right: [kb.addKey(K.RIGHT), kb.addKey(K.D)],
@@ -94,6 +97,8 @@ export class Controls {
     const raw = {}; KEYS.forEach(k => raw[k] = false);
     if (this.keys) for (const k of KEYS) raw[k] = this.keys[k].some(key => key.isDown);
     if (this.touch) this.readTouch(raw);
+    const cam = Cam.acciones(this.jugador);
+    if (cam) for (const k of KEYS) raw[k] ||= cam[k];
     for (const k of KEYS) {
       this.input.pressed[k] = raw[k] && !this.prev[k];
       this.input.held[k] = raw[k];

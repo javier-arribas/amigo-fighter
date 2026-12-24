@@ -9,10 +9,11 @@ import { Sound } from '../audio/sound.js';
 import { txt, button, fadeTo, typewriter } from '../ui.js';
 import { Net } from '../net/Net.js';
 import { goRoom } from '../net/netui.js';
+import { Cam } from '../camara/juego.js';
 
 const ROUND_TIME = 60, WINS = 2;
 
-// cfg: { mode: 'historia' | 'versus', p1Id, p2Id, idx (historia), stage (índice de ESCENARIOS, versus), cpu (0..1, versus) }
+// cfg: { mode: 'historia' | 'versus', p1Id, p2Id, idx (historia), stage (índice de ESCENARIOS, versus), cpu (0..1, versus), amigo (versus: el 2P es otra persona ante la misma cámara) }
 export class Fight extends Phaser.Scene {
   constructor() { super('Fight'); }
   init(data) { this.cfg = data || {}; }
@@ -22,6 +23,7 @@ export class Fight extends Phaser.Scene {
     const cfg = this.cfg;
     this.step = null;
     this.mode = cfg.mode === 'versus' ? 'versus' : cfg.mode === 'online' && Net.online ? 'online' : 'historia';
+    this.amigo = this.mode === 'versus' && !!cfg.amigo;
     this.netRole = this.mode === 'online' ? Net.role : null;       // 'host' simula · 'guest' solo pinta
     let p1def, p2def, stage, level;
     if (this.mode === 'online') {
@@ -55,13 +57,18 @@ export class Fight extends Phaser.Scene {
     this.p1 = new Fighter(this, p1def, 150, 1);
     this.p2 = new Fighter(this, p2def, 330, -1, { hidden: this.hidden });
     this.mirror = p1def === p2def;
-    this.ai = new AI(level);
-    if (this.mode !== 'online') this.p2.pow *= 0.85 + 0.45 * level;      // la CPU difícil pega más
     this.baseStats = [this.p1,this.p2].map(f=>[f,f.pow,f.spd]);
+    const pow2 = this.p2.pow;
+    this.ponerNivel = (n) => {
+      this.ai = new AI(n);
+      if (this.mode !== 'online' && !this.amigo) this.baseStats[1][1] = this.p2.pow = pow2 * (0.85 + 0.45 * n);      // la CPU difícil pega más
+    };
+    this.ponerNivel(level); this.nivel = level;
     this.autoAI = new URLSearchParams(location.search).has('auto') ? new AI(0.9) : null;   // demo: la CPU juega por ti
     this.noInput = emptyInput();
     this.touch = this.sys.game.device.input.touch;
     this.controls = new Controls(this, { touch: this.touch });
+    this.controls2 = this.amigo ? new Controls(this, { touch: false, teclado: false, jugador: 1 }) : null;
     this.projectiles = [];
     this.wins = [0, 0];
     this.round = 0;
@@ -86,7 +93,45 @@ export class Fight extends Phaser.Scene {
 
     Sound.music(this.step && this.step.boss ? 'boss' : 'fight');
     if (this.mode === 'online') this.setupOnline();
-    if (this.netRole !== 'guest') this.startRound();
+    this.prepararCamara();
+  }
+
+  // ---------------- cámara ----------------
+  // con cámara, se calibra antes de la primera ronda; online se espera a que todos estén listos
+  async prepararCamara() {
+    const usa = Cam.activa && !this.autoAI && (this.mode !== 'online' || this.localSide >= 0);
+    if (!usa && this.mode !== 'online') return this.amigo ? fadeTo(this, 'Title') : this.startRound();
+    if (this.netRole !== 'guest') this.phase = 'espera';
+    let viva = true;
+    this.events.once('shutdown', () => { viva = false; if (usa) Cam.reposo(); });
+    if (usa) {
+      const ok = await Cam.preparar(this.amigo ? 2 : 1);
+      if (!viva) return;
+      if (ok) {
+        this.controls.setVisible(false);
+        if (this.mode !== 'online') this.ponerNivel(this.nivel * 0.5);     // con el cuerpo se reacciona más lento que con botones
+      } else if (this.amigo) return fadeTo(this, 'Title');
+      else Cam.apagar();
+    }
+    if (this.mode === 'online') this.esperarATodos(); else this.startRound();
+  }
+
+  esperarATodos() {
+    const cfg = this.cfg, t = txt(this, 240, 150, 'ESPERANDO AL RIVAL...', 8, '#ffd23f', { depth: 920 }).setVisible(false);
+    const t0 = this.time.now;
+    this.time.delayedCall(500, () => { if (t.active) t.setVisible(true); });
+    if (this.netRole === 'guest') {
+      // se repite porque el anfitrión puede no haber llegado aún al combate
+      const avisa = () => { if (this.empezado) { t.destroy(); ev.remove(); } else if (this.localSide >= 0) Net.send({ t: 'listo', m: cfg.matchId }); };
+      const ev = this.time.addEvent({ delay: 400, loop: true, callback: avisa });
+      avisa(); return;
+    }
+    const mira = () => {
+      const listos = cfg.sides.every(s => s.cpu || s.pid === Net.myPid || !Net.connected(s.pid) || this.listos.has(s.pid));
+      if (!listos && this.time.now - t0 < 45000) return;
+      ev.remove(); t.destroy(); this.startRound();
+    };
+    const ev = this.time.addEvent({ delay: 200, loop: true, callback: mira });
   }
 
   // ---------------- online ----------------
@@ -102,6 +147,7 @@ export class Fight extends Phaser.Scene {
     this.netEv = []; this.recDepth = 0; this.snapSeq = 0; this.lastSnap = 0; this.nidSeq = 0; this.inSeq = 0;
     this.cnt = { punch: 0, kick: 0, special: 0 }; this.lastInH = -1; this.lastInT = 0;
     this.pSprites = new Map();
+    this.listos = new Set(); this.empezado = false;
     // la sala cambia (fin del combate, alguien se va...) -> a la pantalla que toque
     Net.listen(this, 'room', (r) => { if (!this.leaving && (r.fase !== 'combate' || !r.match || r.match.id !== cfg.matchId)) { this.leaving = true; goRoom(this, r); } else if (r.match) cfg.sides = [r.match.a, r.match.b]; });
     if (this.netRole === 'guest') {
@@ -110,6 +156,7 @@ export class Fight extends Phaser.Scene {
       this.phase = 'net';
       return;
     }
+    Net.listen(this, 'listo', (m, pid) => { if (m.m === cfg.matchId) this.listos.add(pid); });
     // anfitrión: grabar los efectos para mandarlos a los demás
     const F = (f) => (f === this.p2 ? 1 : 0);
     const rec = (name, map) => {
@@ -171,13 +218,13 @@ export class Fight extends Phaser.Scene {
       return [p.nid, s.texture.key, s.frame.name, Math.round(s.x), Math.round(s.y), Math.round(s.scaleX * 100), Math.round(s.scaleY * 100), Math.round(s.angle), Math.round(s.alpha * 100), s.flipX ? 1 : 0, s.isTinted ? s.tintTopLeft : -1, s.depth];
     });
     const m = this.cfg.matchId;
-    Net.broadcast({ t: 'snap', m, s: ++this.snapSeq, F, P, T: Math.ceil(this.time_ ?? ROUND_TIME), W: this.wins });
+    Net.broadcast({ t: 'snap', m, s: ++this.snapSeq, F, P, T: Math.ceil(this.time_ ?? ROUND_TIME), W: this.wins, E: this.phase === 'espera' ? 1 : 0 });
     if (this.netEv.length) Net.broadcast({ t: 'fx', m, ev: this.netEv.splice(0) });
   }
 
   applySnap(m) {
     if (m.m !== this.cfg.matchId || m.s <= this.lastSnap) return;
-    this.lastSnap = m.s;
+    this.lastSnap = m.s; if (!m.E) this.empezado = true;
     [this.p1, this.p2].forEach((f, i) => {
       const a = m.F[i], s = f.sprite;
       f.x = a[0]; f.y = a[1];
@@ -235,6 +282,7 @@ export class Fight extends Phaser.Scene {
       this.banner('¡A PELEAR!', 24, '#ffd23f', 700);
       Sound.sfx('heavy');
       this.phase = 'fight';
+      if (!first) Cam.recentrar();
       this.p1.state = this.p2.state = 'idle';
     });
   }
@@ -308,8 +356,9 @@ export class Fight extends Phaser.Scene {
     this.tweens.add({ targets: ls, alpha: 1, duration: 500, delay: 400 });
     let f = 0; const anim = this.time.addEvent({ delay: 380, loop: true, callback: () => { f ^= 1; if (ws.active) ws.setFrame(f ? 'win1' : 'win0'); } });
     // letras que caen una a una
-    const word = won ? '¡VICTORIA!' : (this.mode === 'versus' ? 'DERROTA' : 'HAS PERDIDO');
-    const col = won ? '#ffd23f' : '#ff3b3b', size = word.length > 9 ? 20 : 24;
+    const bien = won || this.amigo;              // entre amigos siempre se celebra al que gana
+    const word = bien ? '¡VICTORIA!' : (this.mode === 'versus' ? 'DERROTA' : 'HAS PERDIDO');
+    const col = bien ? '#ffd23f' : '#ff3b3b', size = word.length > 9 ? 20 : 24;
     const letters = [...word];
     const lw = size * 1.05, x0 = 240 - (letters.length - 1) * lw / 2;
     letters.forEach((ch, i) => {
@@ -317,7 +366,7 @@ export class Fight extends Phaser.Scene {
       this.tweens.add({ targets: t, y: 70, duration: 420, delay: 250 + i * 70, ease: 'Bounce.out', onComplete: () => { if (i === letters.length - 1 && !won) this.cameras.main.shake(250, 0.012); } });
       if (won) this.tweens.add({ targets: t, y: 64, duration: 300, yoyo: true, repeat: -1, delay: 1000 + i * 60, ease: 'Sine.inOut' });
     });
-    const sub = txt(this, 240, 100, won ? winner.def.nombre + ' GANA' : (this.hidden ? '???' : winner.def.nombre) + ' TE HA PODIDO', 8, '#ffffff').setAlpha(0); c.add(sub);
+    const sub = txt(this, 240, 100, bien ? winner.def.nombre + ' GANA' : (this.hidden ? '???' : winner.def.nombre) + ' TE HA PODIDO', 8, '#ffffff').setAlpha(0); c.add(sub);
     this.tweens.add({ targets: sub, alpha: 1, duration: 300, delay: 1100 });
     // confeti o lluvia
     for (let i = 0; i < (won ? 40 : 30); i++) {
@@ -363,16 +412,19 @@ export class Fight extends Phaser.Scene {
     };
     this.input.on('pointerup', handler);
     this.input.keyboard && this.input.keyboard.on('keydown', handler);
-    if (this.autoAI) this.time.delayedCall(2500, () => { if (c.active) { tw.done || tw.skip(); ready = true; handler(); } });
+    // con cámara nadie está cerca para tocar la pantalla
+    if (this.autoAI || Cam.activa) this.time.delayedCall(this.autoAI ? 2500 : 5000, () => { if (c.active) { tw.done || tw.skip(); ready = true; handler(); } });
   }
 
   versusMenu(won) {
     const c = this.add.container(0, 0).setDepth(950);
     c.add(this.add.rectangle(240, 135, 480, 270, 0x000000, 0.7));
-    c.add(txt(this, 240, 60, won ? '¡VICTORIA!' : 'DERROTA', 16, won ? '#7bff8a' : '#ff5a5a'));
+    c.add(txt(this, 240, 60, this.amigo ? 'GANA EL ' + (won ? '1P' : '2P') : won ? '¡VICTORIA!' : 'DERROTA', 16, won || this.amigo ? '#7bff8a' : '#ff5a5a'));
     c.add(txt(this, 240, 86, this.p1.def.nombre + '  ' + this.wins[0] + ' - ' + this.wins[1] + '  ' + this.p2.def.nombre, 8, '#ffffff'));
-    c.add(button(this, 240, 130, 'REVANCHA', () => this.scene.restart(this.cfg), { w: 200, h: 28, color: 0x2ecc71 }));
-    c.add(button(this, 240, 166, 'CAMBIAR LUCHADORES', () => fadeTo(this, 'VersusSelect'), { w: 200, h: 28, color: 0x3d7eff }));
+    const otra = () => { if (this.going) return; this.going = true; this.scene.restart(this.cfg); };
+    if (Cam.alCruz(this, otra)) c.add(txt(this, 240, 106, 'BRAZOS EN CRUZ: REVANCHA', 8, '#ffd23f'));
+    c.add(button(this, 240, 130, 'REVANCHA', otra, { w: 200, h: 28, color: 0x2ecc71 }));
+    c.add(button(this, 240, 166, 'CAMBIAR LUCHADORES', () => fadeTo(this, 'VersusSelect', { amigo: this.amigo }), { w: 200, h: 28, color: 0x3d7eff }));
     c.add(button(this, 240, 202, 'MENÚ PRINCIPAL', () => fadeTo(this, 'Title'), { w: 200, h: 24, color: 0x555577 }));
   }
 
@@ -386,6 +438,7 @@ export class Fight extends Phaser.Scene {
       this.going=true;
       this.scene.restart({...this.cfg,losses:(this.cfg.losses||0)+1});
     };
+    if (Cam.alCruz(this, retry)) c.add(txt(this, 240, 126, 'BRAZOS EN CRUZ: REVANCHA', 8, '#ffd23f'));
     button(this,240,148,'REVANCHA',retry,{w:200,h:30}).setDepth(951);
     button(this,240,188,'VOLVER AL MAPA',()=>fadeTo(this,'Mapa'),{w:200,h:30,color:0x28598a}).setDepth(951);
     button(this,240,228,'MENÚ',()=>fadeTo(this,'Title'),{w:130,h:26,color:0x555577}).setDepth(951);
@@ -688,6 +741,7 @@ export class Fight extends Phaser.Scene {
   // ---------------- bucle ----------------
   update(time, delta) {
     const input = this.controls.update();
+    if (this.controls2) this.input2 = this.controls2.update();
     this.drawHud();
     this.drawStatus(time);
     if (this.netRole === 'guest') {
@@ -708,7 +762,7 @@ export class Fight extends Phaser.Scene {
     if (this.netRole === 'host') { in1 = fighting ? this.inputFor(0, input) : this.noInput; in2 = fighting ? this.inputFor(1, input) : this.noInput; }
     else {
       in1 = fighting ? (this.autoAI ? this.autoAI.update(dt, this.p1, this.p2, this) : input) : this.noInput;
-      in2 = fighting ? this.ai.update(dt, this.p2, this.p1, this) : this.noInput;
+      in2 = !fighting ? this.noInput : this.controls2 ? this.input2 : this.ai.update(dt, this.p2, this.p1, this);
     }
     this.p1.update(dt, in1, this.p2);
     this.p2.update(dt, in2, this.p1);

@@ -1,5 +1,6 @@
 // Utilidades de interfaz
 import { Sound } from './audio/sound.js';
+import { Cam } from './camara/juego.js';
 
 export const FONT = '"Press Start 2P"';
 // la fuente no tiene mayúsculas acentuadas: las cambiamos por la letra sin tilde
@@ -37,6 +38,30 @@ export function button(scene, x, y, label, onClick, { w = 150, h = 24, color = 0
   c.on('pointerout', () => { draw(false); t.y = 1; });
   c.on('pointerup', () => { draw(false); t.y = 1; Sound.init(); Sound.sfx('confirm'); onClick(); });
   return c;
+}
+
+// pregunta a pantalla completa; devuelve el número de la opción
+export function elegir(titulo, opciones) {
+  return new Promise(bien => {
+    const c = document.createElement('div'); c.id = 'elegir';
+    const t = document.createElement('b'); t.textContent = titulo; c.append(t);
+    opciones.forEach((o, i) => { const b = document.createElement('button'); b.textContent = o; b.onclick = () => { Sound.sfx('confirm'); c.remove(); bien(i); }; c.append(b); });
+    document.body.append(c); c.querySelector('button').focus();
+  });
+}
+
+// botón que enciende o apaga la cámara
+export function camButton(scene, x, y, { w = 164, h = 22 } = {}) {
+  let b, ocupado = false;
+  const pinta = () => { b && b.destroy(); b = button(scene, x, y, 'CÁMARA: ' + (Cam.activa ? 'SÍ' : 'NO'), pulsa, { w, h, color: Cam.activa ? 0x2e8a5a : 0x555577 }); };
+  const pulsa = async () => {
+    if (ocupado) return; ocupado = true;
+    if (Cam.activa) Cam.apagar(); else await Cam.encender();
+    ocupado = false;
+    if (scene.sys.isActive()) pinta();
+  };
+  pinta();
+  return { pulsa };
 }
 
 export function typewriter(scene, textObj, full, speed = 28, onDone) {

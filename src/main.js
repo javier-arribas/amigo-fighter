@@ -1,4 +1,4 @@
-﻿import { Boot } from './scenes/Boot.js';
+import { Boot } from './scenes/Boot.js';
 import { Title } from './scenes/Title.js';
 import { Intro } from './scenes/Intro.js';
 import { Mapa } from './scenes/Mapa.js';
@@ -69,7 +69,8 @@ const installUI = {
 };
 window.__installUI = installUI;
 
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || window.isSecureContext && location.protocol === 'http:')) {
+// en localhost no: guardaría versiones viejas mientras se prueba
+if ('serviceWorker' in navigator && location.hostname !== 'localhost' && (location.protocol === 'https:' || window.isSecureContext && location.protocol === 'http:')) {
   window.addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
 }
 

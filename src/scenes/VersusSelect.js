@@ -16,7 +16,7 @@ const SIDE_X = [62, 418], SIDE_COL = [0x3d9bff, 0xff4f6d], SIDE_TXT = ['#3d9bff'
 
 export class VersusSelect extends Phaser.Scene {
   constructor() { super('VersusSelect'); }
-  init(data) { this.opts = data || {}; }
+  init(data) { this.opts = data || {}; this.amigo = !!this.opts.amigo; }   // amigo: el rival es otra persona
   create() {
     this.going = false; this.kbArrows = null; this.optRow = 0;
     this.cameras.main.fadeIn(250);
@@ -52,7 +52,7 @@ export class VersusSelect extends Phaser.Scene {
     this.big = [0, 1].map(k => this.add.sprite(SIDE_X[k], 176, 'f_' + PROTA.id, 'idle0').setOrigin(0.5, ORIGIN_Y).setScale(2.1).setFlipX(!!k));
     this.names = [0, 1].map(k => txt(this, SIDE_X[k], 186, '', 8, '#ffffff'));
     this.okMark = [0, 1].map(k => txt(this, SIDE_X[k], 48, 'LISTO', 8, '#7bff8a').setScale(0.75).setVisible(false));
-    [0, 1].forEach(k => txt(this, SIDE_X[k], 14, k ? 'CPU' : '1P', 12, SIDE_TXT[k]));
+    [0, 1].forEach(k => txt(this, SIDE_X[k], 14, k ? (this.amigo ? '2P' : 'CPU') : '1P', 12, SIDE_TXT[k]));
     this.changeBtn = [0, 1].map(k => button(this, SIDE_X[k], 204, 'CAMBIAR', () => this.edit(k), { w: 84, h: 20, size: 8, color: SIDE_COL[k] }));
     let f = 0; this.time.addEvent({ delay: 380, loop: true, callback: () => { f ^= 1; this.big.forEach((b, k) => { if (b.frame && this.bigDef[k]) b.setFrame(this.pick[k] ? (f ? 'win1' : 'win0') : (f ? 'idle1' : 'idle0')); }); } });
     this.bigDef = [null, null];
@@ -80,7 +80,7 @@ export class VersusSelect extends Phaser.Scene {
   tapSlot(i) {
     Sound.init();
     if (this.slots[i] === LOCKED) { Sound.sfx('block'); this.toast('SE DESBLOQUEA AL PASARTE LA HISTORIA'); return; }
-    if (this.phase === 2) { Sound.sfx('block'); this.toast('PULSA «CAMBIAR» EN 1P O EN CPU'); return; }
+    if (this.phase === 2) { Sound.sfx('block'); this.toast('PULSA «CAMBIAR» EN 1P O EN ' + (this.amigo ? '2P' : 'CPU')); return; }
     const k = this.phase;
     if (this.cur[k] === i) return this.confirm();
     this.cur[k] = i; Sound.sfx('select');
@@ -127,7 +127,7 @@ export class VersusSelect extends Phaser.Scene {
     const C = (o) => { this.center.add(o); return o; };
     this.grid.setAlpha(p === 2 ? 0.45 : 1);
     if (p < 2) {
-      C(txt(this, 240, 40, p === 0 ? 'ELIGE TU LUCHADOR' : 'ELIGE AL RIVAL (CPU)', 8, SIDE_TXT[p]));
+      C(txt(this, 240, 40, p === 0 ? (this.amigo ? 'ELIGE EL LUCHADOR DEL 1P' : 'ELIGE TU LUCHADOR') : this.amigo ? 'ELIGE EL LUCHADOR DEL 2P' : 'ELIGE AL RIVAL (CPU)', 8, SIDE_TXT[p]));
       this.infoBox = C(this.add.container(0, 0));
       C(button(this, 240, 180, '¡ELEGIR!', () => { Sound.init(); this.confirm(); }, { w: 130, h: 24, size: 12, color: SIDE_COL[p] }));
     } else {
@@ -142,8 +142,9 @@ export class VersusSelect extends Phaser.Scene {
       C(this.add.image(240, 87, key).setDisplaySize(104, 58));
       const sn = C(txt(this, 240, 126, this.stage > 0 ? st.nombre : 'DEL RIVAL: ' + st.nombre, 8, '#9ef0ff')); sn.setScale(Math.min(0.75, 190 / sn.width));
       this.arrows(C, 126, (d) => { this.stage = (this.stage + d + ESCENARIOS.length + 1) % (ESCENARIOS.length + 1); this.setPhase(2); });
-      C(txt(this, 240, 148, 'CPU: ' + DIFICULTADES[this.dif].nombre, 8, ['#7bff8a', '#ffd23f', '#ff9f1a', '#ff4f6d'][this.dif]));
-      this.arrows(C, 148, (d) => { this.dif = (this.dif + d + DIFICULTADES.length) % DIFICULTADES.length; this.setPhase(2); });
+      if (this.amigo) C(txt(this, 240, 148, '1P A LA IZQUIERDA · 2P A LA DERECHA', 8, '#7bff8a').setScale(0.7));
+      else C(txt(this, 240, 148, 'CPU: ' + DIFICULTADES[this.dif].nombre, 8, ['#7bff8a', '#ffd23f', '#ff9f1a', '#ff4f6d'][this.dif]));
+      if (!this.amigo) this.arrows(C, 148, (d) => { this.dif = (this.dif + d + DIFICULTADES.length) % DIFICULTADES.length; this.setPhase(2); });
       C(button(this, 240, 180, '¡A LUCHAR!', () => this.go(), { w: 150, h: 26, size: 12 }));
     }
     this.refresh();
@@ -208,7 +209,7 @@ export class VersusSelect extends Phaser.Scene {
     if (this.going || !this.pick[0] || !this.pick[1]) return; this.going = true;
     Sound.sfx('confirm');
     Object.assign(Save.data.vs, { p1: this.pick[0].id, p2: this.pick[1].id, stage: this.stage, dif: this.dif }); Save.save();
-    fadeTo(this, 'Versus', { mode: 'versus', p1Id: this.pick[0].id, p2Id: this.pick[1].id, stage: this.stage, cpu: DIFICULTADES[this.dif].nivel });
+    fadeTo(this, 'Versus', { mode: 'versus', p1Id: this.pick[0].id, p2Id: this.pick[1].id, stage: this.stage, amigo: this.amigo, cpu: DIFICULTADES[this.dif].nivel });
   }
 
   toast(s) {
@@ -221,7 +222,7 @@ export class VersusSelect extends Phaser.Scene {
     const kb = this.input.keyboard; if (!kb) return;
     const move = (dx, dy) => {
       if (this.phase === 2) {
-        if (dx && this.kbArrows) this.kbArrows[this.optRow % 2]?.(dx);
+        if (dx && this.kbArrows) this.kbArrows[this.optRow % this.kbArrows.length]?.(dx);
         if (dy) { this.optRow = (this.optRow + 1) % 2; Sound.sfx('select'); }
         return;
       }

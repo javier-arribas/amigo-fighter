@@ -14,6 +14,17 @@ const PAGES = {
     'TECLADO: flechas/WASD · J/Z puño',
     'K/X patada · L/C especial · P pausa',
   ]],
+  camara: ['JUGAR CON LA CÁMARA', [
+    'A 2 METROS, DE LA CABEZA A LOS PIES',
+    'INCLÍNATE A UN LADO: andar o cubrirte',
+    'UN BRAZO RÁPIDO: puñetazo',
+    'SUBE UNA PIERNA: patada',
+    'FLEXIONA LAS RODILLAS: agacharte',
+    'SALTA O SUBE LOS BRAZOS: saltar',
+    'BRAZOS EN CRUZ: especial (con barra)',
+    '',
+    'El vídeo no sale de tu dispositivo.',
+  ]],
   instalar: ['INSTALAR EN EL MÓVIL', [
     'IPHONE (Safari): botón Compartir',
     '> «Añadir a pantalla de inicio».',
@@ -41,7 +52,8 @@ export class Opciones extends Phaser.Scene {
     C(txt(this, 240, 30, 'OPCIONES', 16, '#ffd23f'));
     const soundLbl = () => 'SONIDO: ' + (Sound.muted ? 'NO' : 'SÍ');
     const bs = C(button(this, 240, 80, soundLbl(), () => { Sound.toggleMute(); this.menu(); }, { w: 210, h: 26, color: Sound.muted ? 0x7a3a4a : 0x2e8a5a }));
-    C(button(this, 240, 114, 'CONTROLES', () => this.page('controles'), { w: 210, h: 26, color: 0x3d7eff }));
+    C(button(this, 185, 114, 'CONTROLES', () => this.page('controles'), { w: 100, h: 26, color: 0x3d7eff }));
+    C(button(this, 295, 114, 'CÁMARA', () => this.page('camara'), { w: 100, h: 26, color: 0x3d7eff }));
     C(button(this, 240, 148, 'CÓMO INSTALARLO', () => this.page('instalar'), { w: 210, h: 26, color: 0x3d7eff }));
     C(button(this, 240, 182, 'BORRAR PROGRESO', () => this.confirmWipe(), { w: 210, h: 26, color: 0xe94560 }));
     C(button(this, 240, 228, 'VOLVER', () => fadeTo(this, 'Title'), { w: 120, h: 24, color: 0x555577 }));

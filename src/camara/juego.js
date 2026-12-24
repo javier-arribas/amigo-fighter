@@ -1,0 +1,264 @@
+// Cámara dentro del juego: se enciende o se apaga desde los menús y da a Controls.js
+// las mismas acciones que el teclado. MediaPipe (25 MB) solo se descarga al encenderla.
+import { Moviles } from '../net/Moviles.js';
+import { Calibrador, Gestos, cuerpoVisible } from './Gestos.js';
+
+const COLOR = ['#3d9bff', '#ff4f6d'];
+const HUESOS = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
+const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const centro = lm => (lm[11].x + lm[12].x + lm[23].x + lm[24].x) / 4;
+
+// MediaPipe a veces ve dos veces a la misma persona
+function distintas(personas) {
+  return personas.filter((p, i) => !personas.slice(0, i).some(q => {
+    const ancho = Math.max(0.03, Math.abs(q.lm[11].x - q.lm[12].x));
+    return Math.abs(centro(p.lm) - centro(q.lm)) < ancho * 0.6;
+  }));
+}
+
+// Reparte las personas entre los jugadores según dónde estaban, para que no se intercambien.
+export function repartir(personas, xs) {
+  if (xs.length === 1) return [personas[0] || null];
+  const d = (p, i) => Math.abs(centro(p.lm) - xs[i]);
+  if (!personas.length) return [null, null];
+  if (personas.length === 1) return d(personas[0], 0) <= d(personas[0], 1) ? [personas[0], null] : [null, personas[0]];
+  const [a, b] = personas;
+  return d(a, 0) + d(b, 1) <= d(a, 1) + d(b, 0) ? [a, b] : [b, a];
+}
+
+export const Cam = {
+  activa: false,        // el usuario la ha encendido
+  modo: 'reposo',       // reposo · calibrar · jugar
+  jugadores: [],        // { gestos, x, raw, t, visto }
+  moviles: false,       // las cámaras son dos móviles (net/Moviles.js)
+  color: 0, alProgreso: null, alFotograma: null,
+  cam: null, ui: null, fin: null, bucleOn: false, escucha: null,
+
+  // ---------- encender y apagar ----------
+  async encender() {
+    if (this.moviles) this.apagar();
+    if (this.activa) return true;
+    this.montar(); this.pantalla('grande');
+    this.texto('ACEPTA EL PERMISO DE LA CÁMARA', 'La primera vez tarda unos segundos en cargar.');
+    this.ui.cambiar.hidden = this.ui.saltar.hidden = true;
+    let explicarError = e => 'No se ha podido cargar la cámara. ¿Hay internet?';
+    try {
+      const m = await import('./Camara.js'); explicarError = m.explicarError;
+      this.cam ||= new m.Camara(this.ui.video, { width: { ideal: 1280 }, height: { ideal: 720 } });
+      this.cam.trasera = leer('camara-trasera') === '1';
+      await this.arrancar();
+      this.activa = true; this.pantalla('oculta');
+      return true;
+    } catch (e) {
+      console.error(e); this.cam?.parar();
+      this.texto('CÁMARA NO DISPONIBLE', explicarError(e));
+      await this.esperarBoton('CERRAR');
+      this.pantalla('oculta');
+      return false;
+    }
+  },
+  async arrancar() {
+    await this.cam.iniciar();
+    this.ui.video.classList.toggle('trasera', this.cam.trasera);
+    this.cam.flujo?.getVideoTracks()[0].addEventListener('ended', () => this.apagar());
+  },
+  apagar() {
+    this.activa = false; this.cam?.parar(); this.reposo(); this.jugadores = [];
+    if (this.moviles) { this.moviles = false; Moviles.cerrar(); }
+  },
+  async cambiar() {      // selfie <-> trasera
+    this.cam.parar(); this.cam.trasera = !this.cam.trasera; guardar('camara-trasera', this.cam.trasera ? '1' : '0');
+    try { await this.arrancar(); } catch (e) { console.error(e); return this.terminar(false); }
+    this.calibs?.forEach(c => { c.reiniciar(); c.listo = null; });
+  },
+
+  // ---------- antes de cada combate ----------
+  // Muestra la cámara en grande y calibra a uno o a dos. Resuelve true, o false si se salta.
+  async preparar(n) {
+    if (!this.activa) return false;
+    if (this.moviles) return this.prepararMoviles();
+    this.terminar(false);
+    await this.cam.jugadores(n);
+    this.calibs = Array.from({ length: n }, () => new Calibrador(n === 2 ? 2500 : 3000));
+    this.n = n; this.modo = 'calibrar'; this.pantalla('grande');
+    this.ui.cambiar.hidden = !matchMedia('(any-pointer: coarse)').matches;
+    this.ui.saltar.hidden = !!this.alFotograma;       // en el móvil no hay nada que saltar
+    this.ui.saltar.textContent = n === 2 ? 'SALIR' : 'JUGAR SIN CÁMARA';
+    this.ui.saltar.onclick = () => this.terminar(false);
+    this.arrancarBucle();
+    return new Promise(res => { this.fin = res; });
+  },
+  terminar(ok) { const f = this.fin; this.fin = null; if (!f) return; this.pantalla(ok ? 'mini' : 'oculta'); this.modo = ok ? 'jugar' : 'reposo'; f(ok); },
+  reposo() { this.terminar(false); this.escucha = null; this.modo = 'reposo'; this.pantalla('oculta'); },
+
+  // vuelve a tomar como centro el sitio donde está ahora cada uno (entre rondas)
+  recentrar() { if (this.moviles) Moviles.enviar({ t: 'centro' }); this.jugadores.forEach(j => j.gestos.recentrar()); },
+
+  // acciones del jugador i, o null si no hay cámara o no se le ve
+  acciones(i) {
+    if (this.moviles) return this.modo === 'jugar' ? Moviles.acciones(i) : null;
+    const j = this.jugadores[i];
+    return this.modo === 'jugar' && j && performance.now() - j.t < 400 ? j.raw : null;
+  },
+
+  // menús a distancia: cualquiera abre los brazos en cruz y se ejecuta fn (true si está disponible)
+  alCruz(scene, fn, verse = true) {
+    if (this.moviles) {
+      if (!Moviles.todos()) return false;
+      const desde = performance.now() + 1200;
+      const mio = Moviles.alGolpe = () => { if (performance.now() > desde) { Moviles.alGolpe = null; fn(); } };
+      scene.events.once('shutdown', () => { if (Moviles.alGolpe === mio) Moviles.alGolpe = null; });
+      return true;
+    }
+    if (!this.activa || !this.jugadores.length) return false;
+    const mia = this.escucha = { fn, desde: performance.now() + 1200 };
+    this.modo = 'jugar'; this.pantalla(verse ? 'mini' : 'oculta'); this.arrancarBucle();
+    scene.events.once('shutdown', () => { if (this.escucha === mia) this.reposo(); });
+    return true;
+  },
+
+  // ---------- dos móviles ----------
+  // Enseña un QR por jugador y espera a que entren los dos.
+  async conectarMoviles() {
+    if (this.moviles && Moviles.todos()) return true;
+    this.apagar(); this.montar(); this.pantalla('grande');
+    this.ui.cambiar.hidden = true;
+    this.texto('PREPARANDO LOS CÓDIGOS...', '');
+    let salir; const cancelado = new Promise(r => { salir = () => r(false); });
+    this.ui.saltar.hidden = false; this.ui.saltar.textContent = 'VOLVER'; this.ui.saltar.onclick = salir;
+    try { await Promise.race([Moviles.abrir(), cancelado.then(() => { throw new Error('cancelado'); })]); }
+    catch (e) {
+      Moviles.cerrar();
+      if (e.message !== 'cancelado') { this.texto('NO SE HA PODIDO CONECTAR', 'Hace falta internet. Vuelve a intentarlo.'); await cancelado; }
+      this.pantalla('oculta'); return false;
+    }
+    const aviso = ['localhost', '127.0.0.1'].includes(location.hostname)
+      ? 'OJO: el juego está abierto en local y los móviles no pueden entrar. Ábrelo desde su dirección https.'
+      : 'Cada jugador escanea el suyo con la cámara del móvil.';
+    this.texto('UN MÓVIL POR JUGADOR', aviso);
+    this.ui.qr.replaceChildren(...[0, 1].map(i => this.tarjetaQR(i))); this.ui.qr.hidden = false;
+    const ok = await Promise.race([cancelado, new Promise(r => {
+      Moviles.alCambiar = () => { this.ui.qr.querySelectorAll('div').forEach((d, i) => d.classList.toggle('ok', Moviles.conectado(i))); if (Moviles.todos()) setTimeout(() => { if (Moviles.todos()) r(true); }, 700); };
+    })]);
+    Moviles.alCambiar = null; this.ui.qr.hidden = true; this.pantalla('oculta');
+    if (!ok) { Moviles.cerrar(); return false; }
+    this.moviles = this.activa = true;
+    return true;
+  },
+  tarjetaQR(i) {
+    const d = document.createElement('div'), c = document.createElement('canvas'), n = document.createElement('span');
+    const qr = window.qrcode(0, 'M'); qr.addData(Moviles.enlace(i)); qr.make();
+    const N = qr.getModuleCount(), q = 4, e = 6; c.width = c.height = (N + q * 2) * e;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (qr.isDark(y, x)) g.fillRect((x + q) * e, (y + q) * e, e, e);
+    n.textContent = 'JUGADOR ' + (i + 1); n.style.color = COLOR[i]; d.append(n, c); d.dataset.enlace = Moviles.enlace(i);
+    return d;
+  },
+  // cada móvil calibra a su jugador; aquí se ve cómo van, porque los dos miran esta pantalla
+  prepararMoviles() {
+    this.terminar(false); this.modo = 'calibrar'; this.pantalla('grande'); this.ui.cambiar.hidden = true;
+    this.ui.saltar.hidden = false; this.ui.saltar.textContent = 'SALIR'; this.ui.saltar.onclick = () => this.terminar(false);
+    Moviles.calibrar();
+    const FRASE = { fuera: 'ALÉJATE, QUE SE TE VEA ENTERO', depie: 'PONTE DE PIE Y DE FRENTE', quieto: 'EN GUARDIA Y QUIETO', listo: '¡LISTO!' };
+    let pedido = [true, true];
+    const iv = setInterval(() => {
+      if (this.modo !== 'calibrar') return clearInterval(iv);
+      const L = Moviles.lados, linea = i => (i + 1) + 'P: ' + (!Moviles.conectado(i) ? 'MÓVIL DESCONECTADO' : FRASE[L[i].cal?.m] || 'PONTE DELANTE DE TU MÓVIL');
+      // un móvil que se ha reconectado empieza de cero
+      [0, 1].forEach(i => { if (!Moviles.conectado(i)) pedido[i] = false; else if (!pedido[i]) { pedido[i] = true; L[i].conn.send({ t: 'calibra' }); } });
+      this.texto(linea(0) + '\n' + linea(1), 'Mirad a esta pantalla. Puño: un brazo · Patada: una pierna · Especial: brazos en cruz');
+      this.ui.barra.style.width = Math.min(...L.map(l => l.cal?.p || 0)) * 100 + '%';
+      if (L.every((l, i) => Moviles.conectado(i) && l.cal?.m === 'listo')) { clearInterval(iv); this.terminar(true); this.pantalla('oculta'); }
+    }, 100);
+    return new Promise(res => { this.fin = res; });
+  },
+
+  // ---------- bucle ----------
+  arrancarBucle() { if (!this.bucleOn) { this.bucleOn = true; requestAnimationFrame(() => this.bucle()); } },
+  bucle() {
+    if (this.modo === 'reposo' || !this.activa) { this.bucleOn = false; return; }
+    requestAnimationFrame(() => this.bucle());
+    let f;
+    try { f = this.cam.leer(); } catch (e) { console.error(e); return this.apagar(); }
+    if (!f) return;
+    const personas = distintas(f.personas);
+    if (this.modo === 'calibrar') this.calibrar(personas, f);
+    else {
+      const quien = repartir(personas, this.jugadores.map(j => j.x));
+      this.jugadores.forEach((j, i) => {
+        const p = quien[i], antes = j.raw?.special;
+        if (p) j.x = centro(p.lm);
+        j.visto = !!p; j.t = f.t; j.lm = p?.lm;
+        j.raw = j.gestos.actualizar(p?.lm, p?.mundo, f.aspecto, f.t);
+        if (j.raw.special && !antes && this.escucha && f.t > this.escucha.desde) { const { fn } = this.escucha; this.escucha = null; fn(); }
+      });
+      this.alFotograma?.();
+      this.dibujar(this.jugadores.map(j => j.lm));
+      this.ui.caja.classList.toggle('perdido', this.jugadores.some(j => !j.visto));
+    }
+    this.colocar();
+  },
+  calibrar(personas, f) {
+    const n = this.n, gente = personas.sort((a, b) => centro(a.lm) - centro(b.lm));   // 1P a la izquierda de la pantalla
+    this.dibujar(gente.map(p => p.lm));
+    if (gente.length < n || !gente.slice(0, n).every(p => cuerpoVisible(p.lm))) {
+      this.calibs.forEach(c => { c.reiniciar(); c.listo = null; });
+      this.ui.barra.style.width = 0; this.alProgreso?.(0, 'fuera');
+      return this.texto(n === 2 ? 'QUE SE OS VEA A LOS DOS' : 'ALÉJATE UN POCO', n === 2 ? 'Uno al lado del otro, de la cabeza a las rodillas y sin taparos.' : 'Que se te vea de la cabeza a las rodillas.');
+    }
+    let min = 1, motivo = 'quieto';
+    this.calibs.forEach((c, i) => {
+      if (c.listo) return;
+      const r = c.paso(gente[i].lm, f.aspecto, f.t);
+      if (r.resultado) c.listo = r.resultado;
+      if (r.motivo === 'depie') motivo = 'depie';
+      min = Math.min(min, r.progreso);
+    });
+    this.ui.barra.style.width = min * 100 + '%'; this.alProgreso?.(min, motivo);
+    this.texto(motivo === 'depie' ? 'DE PIE Y DE FRENTE' : 'EN GUARDIA Y QUIETO' + (n === 2 ? 'S' : ''), n === 2 ? 'El de la izquierda es el jugador 1.' : 'Puño: un brazo · Patada: una pierna · Especial: brazos en cruz');
+    if (this.calibs.every(c => c.listo)) {
+      const sens = Math.min(1.6, Math.max(0.6, parseFloat(leer('camara-sens')) || 1));
+      this.jugadores = this.calibs.map((c, i) => ({ gestos: new Gestos(c.listo, sens), x: centro(gente[i].lm), raw: null, t: 0, visto: true }));
+      this.terminar(true);
+    }
+  },
+
+  // ---------- pantalla ----------
+  montar(caja) {
+    if (this.ui) return;
+    if (!caja) {
+    caja = document.createElement('div'); caja.id = 'cam'; caja.className = 'oculta';
+    caja.innerHTML = '<video playsinline muted></video><canvas></canvas><div class="qr" hidden></div><div class="txt"><b></b><p></p><div class="bot"><button class="cambiar">CAMBIAR CÁMARA</button><button class="saltar"></button></div></div><i></i>';
+    document.body.append(caja);
+    }
+    const $ = s => caja.querySelector(s);
+    this.ui = { caja, video: $('video'), lienzo: $('canvas'), qr: $('.qr'), titulo: $('b'), detalle: $('p'), cambiar: $('.cambiar'), saltar: $('.saltar'), barra: $('i') };
+    this.ui.cambiar.onclick = () => this.cambiar();
+  },
+  pantalla(cual) { if (this.ui) { this.ui.caja.className = cual; this.ui.barra.style.width = 0; if (cual !== 'mini') this.ui.caja.removeAttribute('style'); else this.colocar(); } },
+  texto(a, b) { if (this.ui.titulo.textContent !== a) this.ui.titulo.textContent = a; if (this.ui.detalle.textContent !== b) this.ui.detalle.textContent = b; },
+  esperarBoton(rotulo) { this.ui.saltar.hidden = false; this.ui.saltar.textContent = rotulo; return new Promise(r => { this.ui.saltar.onclick = r; }); },
+  // en pequeño: en el suelo durante el combate y arriba en los menús, para no tapar nada
+  colocar() {
+    if (!this.ui.caja.classList.contains('mini')) return;
+    const juego = document.querySelector('#game canvas'); if (!juego) return;      // en la página del móvil no hay juego
+    const r = juego.getBoundingClientRect(), w = r.width * 0.13, v = this.ui.video;
+    const h = w * (v.videoHeight || 9) / (v.videoWidth || 16);
+    Object.assign(this.ui.caja.style, { left: r.left + (r.width - w) / 2 + 'px', top: (this.escucha ? r.top + r.height * 0.015 : r.bottom - h - r.height * 0.008) + 'px', width: w + 'px', height: h + 'px' });
+  },
+  dibujar(cuerpos) {
+    const c = this.ui.lienzo, v = this.ui.video, g = c.getContext('2d');
+    if (c.width !== v.videoWidth || c.height !== v.videoHeight) { c.width = v.videoWidth; c.height = v.videoHeight; }
+    const W = c.width, H = c.height; g.clearRect(0, 0, W, H);
+    g.lineCap = 'round'; g.lineWidth = W / (this.ui.caja.className.includes('mini') ? 50 : 130);
+    cuerpos.forEach((lm, i) => {
+      if (!lm) return;
+      g.strokeStyle = COLOR[i + this.color] || '#fff';
+      for (const [a, b] of HUESOS) {
+        if ((lm[a].visibility ?? 1) < 0.4 || (lm[b].visibility ?? 1) < 0.4) continue;
+        g.beginPath(); g.moveTo(lm[a].x * W, lm[a].y * H); g.lineTo(lm[b].x * W, lm[b].y * H); g.stroke();
+      }
+    });
+  },
+};

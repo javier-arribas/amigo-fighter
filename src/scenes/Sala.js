@@ -5,7 +5,7 @@ import { Net, MAX_JUGADORES } from '../net/Net.js';
 import { goRoom, qrTexture, joinLink } from '../net/netui.js';
 import { portraitKey, ORIGIN_Y, spriteK } from '../gfx/sprites.js';
 import { Sound } from '../audio/sound.js';
-import { txt, button, fadeTo, rays } from '../ui.js';
+import { txt, button, fadeTo, rays, camButton } from '../ui.js';
 
 export class Sala extends Phaser.Scene {
   constructor() { super('Sala'); }
@@ -27,6 +27,7 @@ export class Sala extends Phaser.Scene {
       txt(this, 432, 94, 'ESCANEA Y ENTRA', 8, '#ffffff').setScale(0.6);
     }
 
+    camButton(this, 290, 38, { w: 124, h: 24 });     // cada uno enciende la suya
     this.list = this.add.container(0, 0);
     this.msg = txt(this, 240, 206, '', 8, '#7bff8a', { wrap: 460 }).setScale(0.85);
     this.bottom = this.add.container(0, 0);
