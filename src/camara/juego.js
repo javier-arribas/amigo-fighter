@@ -2,12 +2,27 @@
 // las mismas acciones que el teclado. MediaPipe (25 MB) solo se descarga al encenderla.
 import { Moviles } from '../net/Moviles.js';
 import { Calibrador, Gestos, cuerpoVisible } from './Gestos.js';
+import { Camara, explicarError } from './Camara.js';     // MediaPipe no se descarga hasta encenderla
+
 
 const COLOR = ['#3d9bff', '#ff4f6d'];
 const HUESOS = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
 const leer = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 const centro = lm => (lm[11].x + lm[12].x + lm[23].x + lm[24].x) / 4;
+
+// 'granted', 'denied' o 'prompt' (también si el navegador no lo dice)
+async function estadoPermiso() { try { return (await navigator.permissions.query({ name: 'camera' })).state; } catch (e) { return 'prompt'; } }
+
+function comoPermitir() {
+  const u = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(u) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const app = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || navigator.standalone === true;
+  if (/Instagram|FBAN|FBAV|WhatsApp|TikTok|; wv\)/.test(u)) return 'Lo has abierto dentro de otra aplicación. Abre el enlace en ' + (ios ? 'Safari' : 'Chrome') + ' y vuelve a probar.';
+  if (ios && /CriOS/.test(u)) return 'Ve a Ajustes del iPhone, Apps, Chrome y activa Cámara. Después pulsa REINTENTAR.';
+  if (ios) return 'Ve a Ajustes del iPhone, Apps, Safari, Cámara y elige «Permitir» o «Preguntar». Después ' + (app ? 'cierra el juego del todo y vuelve a abrirlo.' : 'recarga la página y vuelve a probar.');
+  if (/Android/.test(u)) return 'Toca el icono que hay a la izquierda de la dirección, entra en Permisos y activa Cámara. Mira también que Chrome tenga la cámara permitida en los Ajustes del móvil.';
+  return 'Pulsa el icono que hay junto a la dirección de la página, permite la cámara y vuelve a probar.';
+}
 
 // MediaPipe a veces ve dos veces a la misma persona
 function distintas(personas) {
@@ -36,30 +51,55 @@ export const Cam = {
   cam: null, ui: null, fin: null, bucleOn: false, escucha: null,
 
   // ---------- encender y apagar ----------
-  async encender() {
+  // conBoton: quien llama ya ha enseñado su propio botón (la página del móvil)
+  async encender(conBoton = false) {
     if (this.moviles) this.apagar();
     if (this.activa) return true;
     this.montar(); this.pantalla('grande');
-    this.texto('ACEPTA EL PERMISO DE LA CÁMARA', 'La primera vez tarda unos segundos en cargar.');
     this.ui.cambiar.hidden = this.ui.saltar.hidden = true;
-    let explicarError = e => 'No se ha podido cargar la cámara. ¿Hay internet?';
-    try {
-      const m = await import('./Camara.js'); explicarError = m.explicarError;
-      this.cam ||= new m.Camara(this.ui.video, { width: { ideal: 1280 }, height: { ideal: 720 } });
-      this.cam.trasera = leer('camara-trasera') === '1';
-      await this.arrancar();
-      this.activa = true; this.pantalla('oculta');
-      return true;
-    } catch (e) {
-      console.error(e); this.cam?.parar();
-      this.texto('CÁMARA NO DISPONIBLE', explicarError(e));
-      await this.esperarBoton('CERRAR');
-      this.pantalla('oculta');
-      return false;
+    this.cam ||= new Camara(this.ui.video, { width: { ideal: 1280 }, height: { ideal: 720 } });
+    this.cam.trasera = leer('camara-trasera') === '1';
+    let permiso = await estadoPermiso();
+    if (permiso === 'prompt' && !conBoton) {
+      this.texto('VAMOS A USAR LA CÁMARA', 'Toca el botón y, cuando el móvil o el navegador pregunte, pulsa «Permitir». El vídeo no sale de este aparato.');
+      if (await this.preguntar(['ACTIVAR CÁMARA', 'VOLVER'])) return this.salir();
+    }
+    for (;;) {
+      // a pantalla completa el aviso del permiso puede quedar escondido
+      if (permiso !== 'granted') { try { await (document.exitFullscreen || document.webkitExitFullscreen)?.call(document); } catch (e) {} }
+      this.texto(permiso === 'granted' ? 'ENCENDIENDO LA CÁMARA...' : 'PULSA «PERMITIR» EN EL AVISO', permiso === 'granted' ? '' : 'Lo pregunta el navegador, arriba o en el centro de la pantalla.');
+      let error = null, salta;
+      const intento = this.arrancar(() => { clearTimeout(aviso); this.quitarBotones(); this.texto('CARGANDO EL RECONOCIMIENTO...', 'Permiso concedido. La primera vez descarga unos 20 MB y puede tardar hasta un minuto.'); })
+        .then(() => 'ok', e => { error = e; return 'error'; });
+      // si el aviso no sale, no se queda esperando para siempre
+      const atasco = new Promise(r => { salta = r; });
+      const aviso = setTimeout(async () => { this.texto('¿NO TE SALE EL AVISO?', comoPermitir()); salta(await this.preguntar(['REINTENTAR', 'VOLVER']) ? 'volver' : 'otra'); }, 7000);
+      const r = await Promise.race([intento, atasco]);
+      clearTimeout(aviso); this.quitarBotones();
+      if (r === 'ok' && this.cam.activa) { this.activa = true; this.pantalla('oculta'); return true; }
+      this.cam.parar();
+      if (r === 'volver') return this.salir();
+      if (r === 'error') {
+        console.warn('Cámara:', error);
+        const negado = error.name === 'NotAllowedError';
+        this.texto(negado ? 'LA CÁMARA ESTÁ BLOQUEADA' : 'CÁMARA NO DISPONIBLE', negado ? comoPermitir() : explicarError(error));
+        if (await this.preguntar(['REINTENTAR', 'VOLVER'])) return this.salir();
+      }
+      permiso = await estadoPermiso();
     }
   },
-  async arrancar() {
-    await this.cam.iniciar();
+  salir() { this.cam?.parar(); this.pantalla('oculta'); return false; },
+  // botones pasajeros en la pantalla de la cámara; devuelve el número del pulsado
+  preguntar(rotulos) {
+    this.quitarBotones();
+    return new Promise(r => {
+      const caja = this.ui.caja.querySelector('.bot');
+      rotulos.forEach((t, i) => { const b = document.createElement('button'); b.className = 'pasajero' + (i ? '' : ' principal'); b.textContent = t; b.onclick = () => { this.quitarBotones(); r(i); }; caja.append(b); });
+    });
+  },
+  quitarBotones() { this.ui.caja.querySelectorAll('.pasajero').forEach(b => b.remove()); },
+  async arrancar(alPermiso) {
+    await this.cam.iniciar(alPermiso);
     this.cam.flujo?.getVideoTracks()[0].addEventListener('ended', () => this.apagar());
   },
   apagar() {
@@ -245,7 +285,6 @@ export const Cam = {
   },
   pantalla(cual) { if (this.ui) { this.ui.caja.className = cual; this.ui.barra.style.width = 0; if (cual !== 'mini') this.ui.caja.removeAttribute('style'); else this.colocar(); } },
   texto(a, b) { if (this.ui.titulo.textContent !== a) this.ui.titulo.textContent = a; if (this.ui.detalle.textContent !== b) this.ui.detalle.textContent = b; },
-  esperarBoton(rotulo) { this.ui.saltar.hidden = false; this.ui.saltar.textContent = rotulo; return new Promise(r => { this.ui.saltar.onclick = r; }); },
   // en pequeño: en el suelo durante el combate y arriba en los menús, para no tapar nada
   colocar() {
     if (!this.ui.caja.classList.contains('mini')) return;

@@ -12,6 +12,8 @@
 #cam p { margin: 8px 0 12px; font: 16px/1.4 system-ui, sans-serif; }
 #cam > i { position: absolute; left: 0; bottom: 0; height: 10px; width: 0; background: #2ecc71; }
 #cam button { margin: 0 6px; padding: 10px 12px; font: 10px "Press Start 2P", monospace; color: #fff; background: #3a1c66; border: 2px solid #fff; cursor: pointer; touch-action: manipulation; }
+#cam button.pasajero { padding: 14px 16px; font-size: 12px; margin: 4px 6px; }
+#cam button.principal { background: #1d8f4c; }
 #cam button[hidden] { display: none; }
 #cam b { white-space: pre-line; }
 #cam .qr { position: absolute; inset: 0 0 150px; display: flex; align-items: center; justify-content: center; gap: 8vw; }

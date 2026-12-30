@@ -19,7 +19,7 @@ else estado('MÓVIL COMO CÁMARA', 'Apóyalo junto a la pantalla, mirando hacia 
 
 Cam.ui.saltar.onclick = async () => {
   Cam.ui.saltar.hidden = true;
-  if (!await Cam.encender()) { Cam.pantalla('grande'); Cam.ui.saltar.hidden = false; Cam.ui.saltar.textContent = 'REINTENTAR'; Cam.ui.saltar.onclick = () => location.reload(); return; }
+  if (!await Cam.encender(true)) { Cam.pantalla('grande'); Cam.ui.saltar.hidden = false; Cam.ui.saltar.textContent = 'REINTENTAR'; Cam.ui.saltar.onclick = () => location.reload(); return; }
   Cam.pantalla('grande'); Cam.ui.cambiar.hidden = false;
   conectar();
 };

@@ -4,14 +4,15 @@ const BASE = new URL('../../lib/mediapipe', import.meta.url).href;
 export class Camara {
   constructor(video, tamano = { width: { ideal: 640 }, height: { ideal: 480 } }) { this.video = video; this.tamano = tamano; this.activa = false; this.turno = 0; this.trasera = false; }
 
-  async iniciar() {
+  // alPermiso: se llama en cuanto la cámara está concedida, antes de cargar el detector
+  async iniciar(alPermiso) {
     if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('sin https'), { name: 'SinHttps' });
     const turno = ++this.turno;
     const flujo = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: this.trasera ? 'environment' : 'user', ...this.tamano, frameRate: { ideal: 30 } } });
     if (turno !== this.turno) { flujo.getTracks().forEach(t => t.stop()); return; }
-    this.flujo = flujo;
+    this.flujo = flujo; alPermiso?.();
     this.video.srcObject = flujo;
-    await this.video.play();
+    await Promise.race([this.video.play(), new Promise((_, mal) => setTimeout(() => mal(new Error('la cámara no da imagen')), 10000))]);
     if (!this.detector) this.detector = await this.crear();
     if (turno !== this.turno) return;
     this.activa = true;
@@ -97,7 +98,7 @@ export function explicarError(e) {
     case 'NotAllowedError': return 'No hay permiso para usar la cámara. Actívalo en el icono junto a la dirección y vuelve a probar.';
     case 'NotFoundError': return 'No encuentro ninguna cámara conectada.';
     case 'NotReadableError': return 'La cámara está ocupada. Cierra Teams, Zoom o la app que la use y vuelve a probar.';
-    case 'SinHttps': return 'El navegador solo deja usar la cámara en https o en localhost. Abre la página con PROBAR CAMARA.bat.';
+    case 'SinHttps': return 'El navegador solo deja usar la cámara en https o en localhost. Si lo has abierto desde otra aplicación, ábrelo en Safari o en Chrome.';
     default: return 'No se ha podido arrancar: ' + (e.message || e);
   }
 }

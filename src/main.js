@@ -48,7 +48,8 @@ start();
 const standalone = () => matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 // pantalla completa y horizontal al primer toque (y otra vez si se sale)
-function goFull() {
+function goFull(e) {
+  if (e?.target?.closest?.('#cam, #elegir')) return;      // taparía el aviso del permiso de la cámara
   if (standalone() || document.fullscreenElement || document.webkitFullscreenElement) return;
   const el = document.documentElement;
   const req = el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : el.webkitRequestFullscreen ? el.webkitRequestFullscreen() : null;
