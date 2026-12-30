@@ -60,7 +60,6 @@ export const Cam = {
   },
   async arrancar() {
     await this.cam.iniciar();
-    this.ui.video.classList.toggle('trasera', this.cam.trasera);
     this.cam.flujo?.getVideoTracks()[0].addEventListener('ended', () => this.apagar());
   },
   apagar() {
@@ -100,6 +99,14 @@ export const Cam = {
     if (this.moviles) return this.modo === 'jugar' ? Moviles.acciones(i) : null;
     const j = this.jugadores[i];
     return this.modo === 'jugar' && j && performance.now() - j.t < 400 ? j.raw : null;
+  },
+
+  // sitio del jugador i para el indicador: 0 = centro, ±1 = empieza a andar; null si no se le ve
+  posicion(i) {
+    if (!this.activa || this.modo !== 'jugar') return null;
+    if (this.moviles) return Moviles.posicion(i);
+    const j = this.jugadores[i];
+    return j?.visto ? j.gestos.posicion : null;
   },
 
   // menús a distancia: cualquiera abre los brazos en cruz y se ejecuta fn (true si está disponible)
@@ -160,14 +167,14 @@ export const Cam = {
     this.terminar(false); this.modo = 'calibrar'; this.pantalla('grande'); this.ui.cambiar.hidden = true;
     this.ui.saltar.hidden = false; this.ui.saltar.textContent = 'SALIR'; this.ui.saltar.onclick = () => this.terminar(false);
     Moviles.calibrar();
-    const FRASE = { fuera: 'ALÉJATE, QUE SE TE VEA ENTERO', depie: 'PONTE DE PIE Y DE FRENTE', quieto: 'EN GUARDIA Y QUIETO', listo: '¡LISTO!' };
+    const FRASE = { fuera: 'ALÉJATE, QUE SE TE VEA ENTERO', depie: 'PONTE DE PIE', quieto: 'EN GUARDIA Y QUIETO: ESE ES TU CENTRO', listo: '¡LISTO!' };
     let pedido = [true, true];
     const iv = setInterval(() => {
       if (this.modo !== 'calibrar') return clearInterval(iv);
       const L = Moviles.lados, linea = i => (i + 1) + 'P: ' + (!Moviles.conectado(i) ? 'MÓVIL DESCONECTADO' : FRASE[L[i].cal?.m] || 'PONTE DELANTE DE TU MÓVIL');
       // un móvil que se ha reconectado empieza de cero
       [0, 1].forEach(i => { if (!Moviles.conectado(i)) pedido[i] = false; else if (!pedido[i]) { pedido[i] = true; L[i].conn.send({ t: 'calibra' }); } });
-      this.texto(linea(0) + '\n' + linea(1), 'Mirad a esta pantalla. Puño: un brazo · Patada: una pierna · Especial: brazos en cruz');
+      this.texto(linea(0) + '\n' + linea(1), 'Un paso hacia el rival: avanzas. Un paso al otro lado: retrocedes y te cubres. En tu centro: quieto.');
       this.ui.barra.style.width = Math.min(...L.map(l => l.cal?.p || 0)) * 100 + '%';
       if (L.every((l, i) => Moviles.conectado(i) && l.cal?.m === 'listo')) { clearInterval(iv); this.terminar(true); this.pantalla('oculta'); }
     }, 100);
@@ -194,7 +201,7 @@ export const Cam = {
         if (j.raw.special && !antes && this.escucha && f.t > this.escucha.desde) { const { fn } = this.escucha; this.escucha = null; fn(); }
       });
       this.alFotograma?.();
-      this.dibujar(this.jugadores.map(j => j.lm));
+      this.dibujar(this.jugadores.map(j => j.lm), this.jugadores.map(j => j.gestos.bordes(f.aspecto)));
       this.ui.caja.classList.toggle('perdido', this.jugadores.some(j => !j.visto));
     }
     this.colocar();
@@ -216,7 +223,7 @@ export const Cam = {
       min = Math.min(min, r.progreso);
     });
     this.ui.barra.style.width = min * 100 + '%'; this.alProgreso?.(min, motivo);
-    this.texto(motivo === 'depie' ? 'DE PIE Y DE FRENTE' : 'EN GUARDIA Y QUIETO' + (n === 2 ? 'S' : ''), n === 2 ? 'El de la izquierda es el jugador 1.' : 'Puño: un brazo · Patada: una pierna · Especial: brazos en cruz');
+    this.texto(motivo === 'depie' ? 'PONTE DE PIE' : 'EN GUARDIA Y QUIETO' + (n === 2 ? 'S' : ''), n === 2 ? 'Ese será vuestro centro. Un paso hacia el rival: avanzar. Al otro lado: retroceder y cubrirse.' : 'Ese será tu centro. Un paso hacia el rival: avanzar. Al otro lado: retroceder y cubrirte.');
     if (this.calibs.every(c => c.listo)) {
       const sens = Math.min(1.6, Math.max(0.6, parseFloat(leer('camara-sens')) || 1));
       this.jugadores = this.calibs.map((c, i) => ({ gestos: new Gestos(c.listo, sens), x: centro(gente[i].lm), raw: null, t: 0, visto: true }));
@@ -247,11 +254,13 @@ export const Cam = {
     const h = w * (v.videoHeight || 9) / (v.videoWidth || 16);
     Object.assign(this.ui.caja.style, { left: r.left + (r.width - w) / 2 + 'px', top: (this.escucha ? r.top + r.height * 0.015 : r.bottom - h - r.height * 0.008) + 'px', width: w + 'px', height: h + 'px' });
   },
-  dibujar(cuerpos) {
+  dibujar(cuerpos, zonas = []) {
     const c = this.ui.lienzo, v = this.ui.video, g = c.getContext('2d');
     if (c.width !== v.videoWidth || c.height !== v.videoHeight) { c.width = v.videoWidth; c.height = v.videoHeight; }
     const W = c.width, H = c.height; g.clearRect(0, 0, W, H);
     g.lineCap = 'round'; g.lineWidth = W / (this.ui.caja.className.includes('mini') ? 50 : 130);
+    // bordes de la zona quieta de cada uno
+    zonas.forEach((z, i) => { g.fillStyle = COLOR[i + this.color]; z.forEach(x => g.fillRect(x * W - W / 300, 0, W / 150, H)); });
     cuerpos.forEach((lm, i) => {
       if (!lm) return;
       g.strokeStyle = COLOR[i + this.color] || '#fff';

@@ -7,7 +7,7 @@ encuadrar();
 
 const m = location.hash.match(/^#([0-9a-f]{24})([12])$/);
 const j = m ? +m[2] - 1 : 0;
-let conn = null, cuenta = GOLPES.map(() => 0), antes = {}, ultimoH = -1, ultimoT = 0, listo = false;
+let conn = null, cuenta = GOLPES.map(() => 0), antes = {}, ultimoH = -1, ultimoT = 0, ultimoX = 0, listo = false;
 
 Cam.montar(document.getElementById('cam'));
 Cam.color = j;
@@ -55,5 +55,6 @@ Cam.alFotograma = () => {
   K.forEach((k, i) => { if (r[k] && !GOLPES.includes(k)) h |= 1 << i; });
   GOLPES.forEach((k, i) => { if (r[k] && !antes[k]) { cuenta[i]++; nuevo = true; } antes[k] = r[k]; });
   const t = performance.now();
-  if (nuevo || h !== ultimoH || t - ultimoT > 200) { ultimoH = h; ultimoT = t; enviar({ t: 'e', h, c: cuenta, v: J.visto }); }
+  const x = Math.round(J.gestos.posicion * 100) / 100;
+  if (nuevo || h !== ultimoH || t - ultimoT > 200 || (Math.abs(x - ultimoX) > 0.08 && t - ultimoT > 45)) { ultimoH = h; ultimoT = t; ultimoX = x; enviar({ t: 'e', h, c: cuenta, v: J.visto, x }); }
 };

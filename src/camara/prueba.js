@@ -3,7 +3,7 @@ import { Calibrador, Gestos } from './Gestos.js';
 const $ = s => document.querySelector(s);
 
 const LISTA = [
-  { n: 'ANDAR', d: 'Inclínate o da un paso a un lado', k: ['left', 'right'], v: v => Math.abs(v.lado || 0) },
+  { n: 'ANDAR', d: 'Da un paso a un lado; en el centro, quieto', k: ['left', 'right'], v: v => Math.abs(v.lado || 0) },
   { n: 'PUÑO', d: 'En guardia, estira un solo brazo rápido', k: ['punch'], v: v => v.puno },
   { n: 'PATADA', d: 'Levanta una rodilla o una pierna', k: ['kick'], v: v => v.patada },
   { n: 'AGACHARSE', d: 'Flexiona las rodillas y baja', k: ['down'], v: v => v.agacharse },
@@ -59,7 +59,6 @@ $('#cambiar').onclick = () => {
   const encendida = fase !== 'off';
   if (encendida) apagar();
   cam.trasera = !cam.trasera;
-  $('#video').classList.toggle('trasera', cam.trasera);
   $('#cambiar').textContent = cam.trasera ? 'CÁMARA: TRASERA' : 'CÁMARA: SELFIE';
   if (encendida) $('#empezar').click();
 };
@@ -89,7 +88,7 @@ function bucle() {
   if (fase === 'calibrar') {
     const r = calib.paso(f.lm, f.aspecto, f.t);
     $('#barra i').style.width = r.progreso * 100 + '%';
-    $('#grande').textContent = r.motivo === 'fuera' ? 'ALÉJATE: QUE SE VEAN LAS RODILLAS' : r.motivo === 'depie' ? 'PONTE DE PIE, DE FRENTE' : 'QUIETO… ' + Math.max(1, Math.ceil(3 - r.progreso * 3));
+    $('#grande').textContent = r.motivo === 'fuera' ? 'ALÉJATE: QUE SE VEAN LAS RODILLAS' : r.motivo === 'depie' ? 'PONTE DE PIE' : 'QUIETO… ' + Math.max(1, Math.ceil(3 - r.progreso * 3));
     const s = Math.floor(r.progreso * 3); if (s > segundo && s < 3) pitido(520); segundo = s;
     if (r.resultado) { gestos = new Gestos(r.resultado, sens); fase = 'jugar'; pitido(1040, 0.35); rotulo = { txt: '¡A PELEAR!', hasta: f.t + 1200 }; $('#barra i').style.width = 0; }
     return;

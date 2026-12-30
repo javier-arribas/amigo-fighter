@@ -5,7 +5,7 @@ export const ACCIONES = ['left', 'right', 'up', 'down', 'punch', 'kick', 'specia
 
 // Umbrales a sensibilidad 1. Con más sensibilidad hace falta menos movimiento.
 export const UMBRAL = {
-  lado: 0.35,      // desplazamiento de los hombros respecto al centro
+  lado: 0.55,      // cadera fuera del centro: un paso corto (inclinarse o pegar no mueve)
   agacharse: 0.30, // bajada de hombros y cadera
   salto: 0.18,     // subida de hombros y cadera
   punoLado: 0.35,  // cuánto se estira el brazo de golpe hacia un lado
@@ -22,10 +22,12 @@ const HOMBRO = [11, 12], MUNECA = [15, 16], CADERA = [23, 24], RODILLA = [25, 26
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const medio = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 const visto = (p, min = 0.5) => (p.visibility ?? 1) >= min;
+const pareja = (lm, [a, b], min) => Math.max(lm[a].visibility ?? 1, lm[b].visibility ?? 1) >= min;
 const mediana = v => { const s = [...v].sort((a, b) => a - b); return s[s.length >> 1]; };
 
 export function cuerpoVisible(lm) {
-  return !!lm && [...HOMBRO, ...CADERA, ...RODILLA].every(i => visto(lm[i]) && lm[i].x > 0 && lm[i].x < 1 && lm[i].y > 0 && lm[i].y < 1);
+  // de lado, un hombro o una rodilla tapa al otro: basta con ver bien uno de cada pareja
+  return !!lm && [HOMBRO, CADERA, RODILLA].every(q => pareja(lm, q, 0.5)) && [...HOMBRO, ...CADERA, ...RODILLA].every(i => lm[i].x > 0 && lm[i].x < 1 && lm[i].y > 0 && lm[i].y < 1);
 }
 
 // lm ya viene como se ve en pantalla (Camara.js lo pone en espejo si es la selfie); aquí se corrige la proporción
@@ -45,13 +47,13 @@ export class Calibrador {
     const d = medir(lm, aspecto);
     if (this.m.length) {
       const o = this.m[0];
-      if (Math.abs(d.hombros.x - o.x) > o.torso * 0.2 || Math.abs(d.hombros.y - o.y) > o.torso * 0.15) this.reiniciar();
+      if (Math.abs(d.cadera.x - o.cx) > o.torso * 0.2 || Math.abs(d.hombros.y - o.y) > o.torso * 0.15) this.reiniciar();
     }
     // cada fotograma cuenta 100 ms como mucho: un tirón al arrancar no acorta la calibración
     if (this.t0 !== null) this.hecho += Math.min(100, t - this.t0);
     this.t0 = t;
     this.m.push({
-      x: d.hombros.x, y: d.hombros.y, cy: d.cadera.y, torso: d.torso,
+      y: d.hombros.y, cx: d.cadera.x, cy: d.cadera.y, torso: d.torso,
       // en guardia una pierna ya está algo más alta: se guarda para descontarla
       rodillas: d.p(25).y - d.p(26).y, tobillos: d.p(27).y - d.p(28).y,
       muslo: (d.p(25).y - d.p(23).y + d.p(26).y - d.p(24).y) / 2,
@@ -77,12 +79,12 @@ export class Gestos {
     this.lado = 0; this.agachado = false; this.saltando = false; this.pateando = false;
     this.brazo = [true, true]; // listo para otro puñetazo
     this.punoT = this.especialT = this.recogeT = -1e9; this.pendiente = null; this.cruzT = 1e9; this.enEspecial = false;
-    this.valores = {};
+    this.valores = {}; this.dx = 0; this.orden = -1;   // en el espejo, el hombro izquierdo queda a la izquierda
   }
 
   // lm: puntos de imagen (0..1); mundo: puntos en metros; t: ms
   actualizar(lm, mundo, aspecto, t) {
-    if (!lm || !mundo || !visto(lm[11]) || !visto(lm[12]) || !visto(lm[23], 0.3) || !visto(lm[24], 0.3)) {
+    if (!lm || !mundo || !pareja(lm, HOMBRO, 0.5) || !pareja(lm, CADERA, 0.3)) {
       if (t - this.ultimo > PERDIDO) { const u = this.ultimo; this.reiniciar(); this.ultimo = u; }
       return this.salida(t);
     }
@@ -92,17 +94,17 @@ export class Gestos {
 
     // --- PATADA: una rodilla mucho más alta que la otra, o un pie levantado
     let patada = 0;
-    if (visto(lm[25]) && visto(lm[26])) patada = Math.abs(p(25).y - p(26).y - c.rodillas) / T;
+    if (visto(lm[25], 0.4) && visto(lm[26], 0.4)) patada = Math.abs(p(25).y - p(26).y - c.rodillas) / T;
     if (visto(lm[27], 0.6) && visto(lm[28], 0.6)) patada = Math.max(patada, Math.abs(p(27).y - p(28).y - c.tobillos) / T * 0.6);
     v.patada = patada / U('patada');
     if (!this.pateando && v.patada >= 1) { this.pateando = true; this.pulsar('kick', t); }
     else if (this.pateando && v.patada < 0.5) this.pateando = false;
 
-    // --- MOVERSE: hombros fuera del centro (vale inclinarse o dar un paso)
-    const dx = this.dx = (d.hombros.x - c.x) / T;
+    // --- MOVERSE por zonas: en el centro, quieto; a cada lado, anda. Manda la cadera, no los hombros.
+    const dx = this.dx = (d.cadera.x - c.cx) / T;
     v.lado = dx / U('lado');
     if (Math.abs(v.lado) >= 1 && !this.pateando) this.lado = Math.sign(dx);
-    else if (Math.abs(v.lado) < 0.65 || Math.sign(dx) !== this.lado) this.lado = 0;
+    else if (Math.abs(v.lado) < 0.7 || Math.sign(dx) !== this.lado) this.lado = 0;
 
     // --- AGACHARSE Y SALTAR: hombros y cadera bajan o suben a la vez
     const dh = (d.hombros.y - c.y) / T, dc = (d.cadera.y - c.cy) / T;
@@ -120,6 +122,7 @@ export class Gestos {
       const h = p(HOMBRO[i]);
       return {
         ok: hayMano[i],
+        rel: (mu[i].x - h.x) / T,
         ext: Math.abs(mu[i].x - h.x) / T,                                   // hacia un lado
         fre: (mundo[HOMBRO[i]].z - mundo[MUNECA[i]].z) / Tm,                // hacia la cámara
         alto: (mu[i].y - h.y) / T,                                         // 0 = a la altura del hombro
@@ -132,10 +135,14 @@ export class Gestos {
     const minimo = (i, k) => Math.min(...reciente.filter(q => q.brazos[i].ok).map(q => q.brazos[i][k]));
 
     // --- ESPECIAL: brazos en cruz. Se ve de frente, sin depender de la profundidad.
-    const fuera = [0, 1].map(i => (mu[i].x - p(HOMBRO[i]).x) * Math.sign(p(HOMBRO[i]).x - p(HOMBRO[1 - i]).x) / T);
+    // De lado los hombros se juntan y su orden baila: se conserva el último orden claro.
+    const ancho = (p(HOMBRO[0]).x - p(HOMBRO[1]).x) / T, perfil = Math.abs(ancho) < 0.35;
+    if (!perfil) this.orden = Math.sign(ancho);
+    const fuera = [0, 1].map(i => (mu[i].x - p(HOMBRO[i]).x) * this.orden * (i ? -1 : 1) / T);
+    const abierto = Math.max(Math.min(...fuera), perfil ? Math.min(...fuera.map(x => -x)) : -9);
     fuera.forEach((x, i) => { brazos[i].fuera = x; });
     const enCruz = hayMano[0] && hayMano[1] && brazos.every(b => Math.abs(b.alto) < 0.45);
-    const cruz = enCruz ? Math.max(0, Math.min(...fuera)) / U('cruz') : 0;
+    const cruz = enCruz ? Math.max(0, abierto) / U('cruz') : 0;
     // subir los brazos por los lados para saltar pasa por la cruz: tienen que pararse un instante en ella
     const paso = this.hist.filter(q => t - q.t <= 140);
     const quietos = [0, 1].every(i => { const a = paso.map(q => q.brazos[i].alto); return Math.max(...a) - Math.min(...a) < 0.25; });
@@ -147,8 +154,8 @@ export class Gestos {
       this.enEspecial = true; this.pulsar('special', t); this.especialT = t;
       this.brazo = [false, false]; this.pendiente = null;
     }
-    if (this.enEspecial || this.pateando) this.recogeT = t; // tras el especial o una patada los brazos se mueven solos
-    if (Math.max(...fuera) < 0.5) this.enEspecial = false; // no hay otro golpe hasta recoger los dos brazos
+    if (this.enEspecial || this.pateando) this.recogeT = t + (this.enEspecial && perfil ? 250 : 0); // tras el especial o una patada los brazos se mueven solos
+    if (perfil ? abierto < 0.3 : Math.max(...fuera) < 0.5) this.enEspecial = false; // no hay otro golpe hasta recoger los dos brazos
 
     // --- PUÑO: un solo brazo que se estira de golpe a la altura del pecho
     const fuerza = [0, 1].map(i => {
@@ -163,7 +170,13 @@ export class Gestos {
     });
     v.puno = Math.max(...fuerza);
     // ¿el otro brazo también se está abriendo o adelantando? Entonces no es un puñetazo
-    const acompana = i => (fuerza[i] >= 0.6 && fuerza[i] >= fuerza[1 - i] * 0.85) || cruz >= 0.7 || (hayMano[i] && fuera[i] > 0.3 && fuera[i] - minimo(i, 'fuera') > 0.32);
+    // de perfil: ¿el brazo i se está yendo hacia atrás mientras el otro va hacia delante? Entonces es la cruz
+    const atras = i => {
+      if (!perfil || !hayMano[i]) return false;
+      const s = Math.sign(brazos[1 - i].rel);
+      return brazos[i].rel * s < 0 && Math.max(...reciente.map(q => q.brazos[i].rel * s)) - brazos[i].rel * s > 0.3;
+    };
+    const acompana = i => atras(i) || (fuerza[i] >= 0.6 && fuerza[i] >= fuerza[1 - i] * 0.85) || cruz >= 0.7 || (hayMano[i] && fuera[i] > 0.3 && fuera[i] - minimo(i, 'fuera') > 0.32);
     const libre = !brazosArriba && !this.enEspecial && t - this.recogeT > VENTANA;
     if (this.pendiente) {
       const { i, desde } = this.pendiente;
@@ -180,7 +193,12 @@ export class Gestos {
   }
 
   // toma como centro el sitio actual, si no se ha ido muy lejos
-  recentrar() { if (Math.abs(this.dx || 0) < 1.5) this.cal.x += (this.dx || 0) * this.cal.torso; this.dx = 0; this.lado = 0; }
+  recentrar() { if (Math.abs(this.dx || 0) < 1.5) this.cal.cx += (this.dx || 0) * this.cal.torso; this.dx = 0; this.lado = 0; }
+
+  // dónde está el jugador: 0 = centro, a partir de ±1 anda
+  get posicion() { return this.valores.lado || 0; }
+  // los dos bordes de la zona quieta, en 0..1 de la imagen
+  bordes(aspecto) { const r = UMBRAL.lado / this.sensibilidad * this.cal.torso; return [(this.cal.cx - r) / aspecto, (this.cal.cx + r) / aspecto]; }
 
   pulsar(k, t) { this.pulso[k] = t + PULSO; }
 

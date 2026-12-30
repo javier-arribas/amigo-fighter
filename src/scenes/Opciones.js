@@ -16,7 +16,7 @@ const PAGES = {
   ]],
   camara: ['JUGAR CON LA CÁMARA', [
     'A 2 METROS, DE LA CABEZA A LOS PIES',
-    'INCLÍNATE A UN LADO: andar o cubrirte',
+    'UN PASO A UN LADO: andar o cubrirte',
     'UN BRAZO RÁPIDO: puñetazo',
     'SUBE UNA PIERNA: patada',
     'FLEXIONA LAS RODILLAS: agacharte',

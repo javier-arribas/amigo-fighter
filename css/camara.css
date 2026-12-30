@@ -6,7 +6,6 @@ main { display: grid; grid-template-columns: minmax(0, 1fr) 330px; height: 100%;
 #escena { position: relative; overflow: hidden; background: #05020c; }
 #video, #lienzo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 #video { transform: scaleX(-1); }
-#video.trasera { transform: none; }
 #grande { position: absolute; left: 0; right: 0; bottom: 6%; padding: 0 16px; text-align: center; font-size: clamp(18px, 4vw, 52px); line-height: 1.3; color: #ffd23f; text-shadow: 3px 3px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000; pointer-events: none; }
 #barra { position: absolute; left: 0; right: 0; bottom: 0; height: 12px; }
 #barra i { display: block; height: 100%; width: 0; background: #2ecc71; }

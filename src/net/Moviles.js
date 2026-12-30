@@ -41,6 +41,7 @@ export const Moviles = {
     if (d.t === 'e' && Array.isArray(d.c)) {
       const t = performance.now(); let especial = false;
       L.h = d.h | 0; L.t = t; L.visto = !!d.v;
+      L.x = Number.isFinite(d.x) ? Math.max(-3, Math.min(3, d.x)) : L.h & 1 ? -1.5 : L.h & 2 ? 1.5 : 0;
       const c = GOLPES.map((_, j) => d.c[j] | 0);
       if (L.c) GOLPES.forEach((k, j) => { if (c[j] > L.c[j]) { L.pulso[k] = t + PULSO; if (k === 'special') especial = true; } });
       L.c = c;
@@ -58,5 +59,6 @@ export const Moviles = {
     K.forEach((k, j) => { r[k] = GOLPES.includes(k) ? (L.pulso[k] || 0) > t : !!(L.h & (1 << j)); });
     return r;
   },
+  posicion(i) { const L = this.lados[i]; return L.conn && L.visto && performance.now() - L.t < CADUCA ? L.x : null; },
   cerrar() { try { this.peer?.destroy(); } catch (e) {} this.peer = null; this.lados = [nuevo(), nuevo()]; this.alGolpe = this.alCambiar = null; },
 };

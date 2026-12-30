@@ -93,6 +93,8 @@ export class Fight extends Phaser.Scene {
 
     Sound.music(this.step && this.step.boss ? 'boss' : 'fight');
     if (this.mode === 'online') this.setupOnline();
+    // con cámara: en qué zona está cada jugador (se lee desde lejos)
+    this.zonas = [0, 1].map(i => ({ g: this.add.graphics().setDepth(803), x: i ? 272 : 8, t: [0, 1].map(() => txt(this, 0, 254, '', 8, '#ffffff', { depth: 804 }).setVisible(false)) }));
     this.prepararCamara();
   }
 
@@ -786,7 +788,29 @@ export class Fight extends Phaser.Scene {
     }
   }
 
+  // ATRÁS | centro | ADELANTE, con un punto donde está el cuerpo del jugador
+  drawZonas() {
+    this.zonas.forEach((z, lado) => {
+      const quien = this.amigo ? lado : lado === (this.mode === 'online' ? this.localSide : 0) ? 0 : -1;
+      const pos = quien < 0 || this.phase === 'over' ? null : Cam.posicion(quien);
+      z.g.clear(); z.t.forEach(t => t.setVisible(pos !== null));
+      if (pos === null) return;
+      const [yo, rival] = lado ? [this.p2, this.p1] : [this.p1, this.p2], alante = rival.x >= yo.x ? 1 : 0;
+      const W = 200, B = 74, H = 20, Y = 244, activa = pos <= -1 ? 0 : pos >= 1 ? 1 : -1;
+      z.g.fillStyle(0x140c1c, 0.85).fillRect(z.x - 2, Y - 2, W + 4, H + 4);
+      [0, 1].forEach(d => {
+        const va = d === alante;
+        z.g.fillStyle(va ? 0x2ecc71 : 0x3d7eff, activa === d ? 1 : 0.35).fillRect(z.x + (d ? W - B : 0), Y, B, H);
+        z.t[d].setText(va ? 'ADELANTE' : 'ATRAS').setX(z.x + (d ? W - B / 2 : B / 2)).setAlpha(activa === d ? 1 : 0.6);
+      });
+      // el centro mide de -1 a 1
+      const x = z.x + W / 2 + Phaser.Math.Clamp(pos * (W / 2 - B), -W / 2 + 5, W / 2 - 5);
+      z.g.fillStyle(0xffd23f, 1).fillRect(x - 3, Y - 4, 6, H + 8);
+    });
+  }
+
   drawHud() {
+    this.drawZonas();
     const g = this.hud; g.clear();
     g.fillStyle(0x140c1c,.43).fillRect(0,0,480,56);
     const W = 190, H = 10, Y = 12;

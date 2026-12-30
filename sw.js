@@ -1,5 +1,5 @@
 // Generado por tools/build_sw.py
-const CACHE = 'amigo-fighter-20261230151236';
+const CACHE = 'amigo-fighter-20261230152502';
 const FILES = [
   "./",
   "./assets/juanval.webp",

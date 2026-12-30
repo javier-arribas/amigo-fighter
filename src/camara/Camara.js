@@ -53,8 +53,8 @@ export class Camara {
   }
 
   formato(r, t, ms) {
-    // la selfie se ve en espejo; la trasera, tal cual
-    const personas = r.landmarks.map((lm, i) => ({ lm: lm.map(p => this.trasera ? p : { ...p, x: 1 - p.x }), mundo: r.worldLandmarks[i] }));
+    // siempre en espejo, también la trasera: el jugador mira hacia la cámara y su derecha tiene que ser la derecha de la pantalla
+    const personas = r.landmarks.map((lm, i) => ({ lm: lm.map(p => ({ ...p, x: 1 - p.x })), mundo: r.worldLandmarks[i] }));
     return { t, ms, aspecto: this.video.videoWidth / this.video.videoHeight, personas, lm: personas[0]?.lm, mundo: personas[0]?.mundo };
   }
 
