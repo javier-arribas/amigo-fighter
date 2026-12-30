@@ -108,14 +108,14 @@ export class Mapa extends Phaser.Scene {
 
     // pie: siguiente rival
     const nx = steps[next].def;
-    this.add.rectangle(240,232,480,76,0x140c1c,.94);
-    this.add.rectangle(240,194,480,2,0xffd23f);
+    this.add.rectangle(240,232,640,76,0x140c1c,.94);
+    this.add.rectangle(240,194,640,2,0xffd23f);
     txt(this,136,243,next?(this.sys.game.device.input.touch?'Toca aliado · ayuda al 50%':'Flechas · ayuda al 50%'):'Mantén atrás para bloquear',8,'#9ef0ff');
     txt(this,344,208,'VS '+nx.nombre,8,'#ffd23f');
     button(this,344,236,'¡A LUCHAR!',()=>this.fight(),{w:136,h:32,color:0xe94560});
     button(this,447,236,'MENÚ',()=>fadeTo(this,'Title'),{w:54,h:32,color:0x555577});
     if (Cam.alCruz(this, () => this.fight(), false)) txt(this, 344, 260, 'O BRAZOS EN CRUZ', 8, '#ffd23f').setScale(0.75);
-    muteButton(this, 462, 16);
+    muteButton(this);
     if (this.input.keyboard) this.time.delayedCall(200, () => { this.input.keyboard.on('keydown-ENTER', () => this.fight()); this.input.keyboard.on('keydown-J', () => this.fight()); });
   }
 

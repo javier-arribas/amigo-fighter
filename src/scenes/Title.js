@@ -5,6 +5,7 @@ import { skyline } from '../gfx/skyline.js';
 import { Sound } from '../audio/sound.js';
 import { txt, button, fadeTo, muteButton, camButton, elegir } from '../ui.js';
 import { Cam } from '../camara/juego.js';
+import { V, alAncho } from '../pantalla.js';
 
 export class Title extends Phaser.Scene {
   constructor() { super('Title'); }
@@ -13,7 +14,7 @@ export class Title extends Phaser.Scene {
 
     skyline(this);
     const cover=this.add.image(480,270,'cover').setOrigin(1);
-    cover.setScale(270/cover.height);
+    cover.setScale(270/cover.height); alAncho(this, () => cover.setX(V.x1));
     for(let i=0;i<24;i++){
       const spark=this.add.rectangle(Phaser.Math.Between(170,480),280,Phaser.Math.Between(1,3),1,0xffbb33).setAngle(-40);
       this.tweens.add({targets:spark,x:'+=55',y:0,alpha:0,delay:i*170,duration:2600+i*80,repeat:-1});
@@ -62,10 +63,12 @@ export class Title extends Phaser.Scene {
   // dos personas en la misma pantalla: con un móvil cada una o ante la misma cámara
   async dosJugadores() {
     if (this.yendo) return; this.yendo = true;
+    const modo = await elegir('¿A QUÉ JUGÁIS?', ['COMBATE SUELTO', 'REY DE LA PISTA (VARIOS)', 'VOLVER']);
+    if (modo === 2) { this.yendo = false; return; }
     const como = await elegir('¿CÓMO OS VE EL JUEGO?', ['DOS MÓVILES (RECOMENDADO)', 'LA CÁMARA DE ESTE APARATO', 'VOLVER']);
     const ok = como === 0 ? await Cam.conectarMoviles() : como === 1 ? await Cam.encender() : false;
     this.yendo = false;
-    if (ok && this.sys.isActive()) fadeTo(this, 'VersusSelect', { amigo: true });
+    if (ok && this.sys.isActive()) modo ? fadeTo(this, 'Pista') : fadeTo(this, 'VersusSelect', { amigo: true });
   }
 
   story() {

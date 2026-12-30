@@ -1,6 +1,7 @@
 // Utilidades de interfaz para el modo online
 import { Net } from './Net.js';
 import { fadeTo } from '../ui.js';
+import { V } from '../pantalla.js';
 
 // <input> de HTML colocado encima del lienzo (para escribir nombre y código)
 export function htmlInput(scene, { x, y, w = 160, h = 22, value = '', placeholder = '', maxLength = 10, upper = true }) {
@@ -11,8 +12,8 @@ export function htmlInput(scene, { x, y, w = 160, h = 22, value = '', placeholde
   document.body.appendChild(el);
   if (upper) el.addEventListener('input', () => { const p = el.selectionStart; el.value = el.value.toUpperCase(); el.setSelectionRange(p, p); });
   const place = () => {
-    const r = scene.game.canvas.getBoundingClientRect(), k = r.width / 480;
-    Object.assign(el.style, { left: (r.left + (x - w / 2) * k) + 'px', top: (r.top + (y - h / 2) * k) + 'px', width: (w * k) + 'px', height: (h * k) + 'px', fontSize: Math.max(10, 8 * k) + 'px' });
+    const r = scene.game.canvas.getBoundingClientRect(), k = r.width / V.w;
+    Object.assign(el.style, { left: (r.left + (x - w / 2 - V.x0) * k) + 'px', top: (r.top + (y - h / 2) * k) + 'px', width: (w * k) + 'px', height: (h * k) + 'px', fontSize: Math.max(10, 8 * k) + 'px' });
   };
   place();
   const iv = setInterval(place, 300);

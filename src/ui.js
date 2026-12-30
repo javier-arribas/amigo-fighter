@@ -1,6 +1,7 @@
 // Utilidades de interfaz
 import { Sound } from './audio/sound.js';
 import { Cam } from './camara/juego.js';
+import { V } from './pantalla.js';
 
 export const FONT = '"Press Start 2P"';
 // la fuente no tiene mayúsculas acentuadas: las cambiamos por la letra sin tilde
@@ -81,7 +82,7 @@ export function fadeTo(scene, key, data) {
   scene.cameras.main.once('camerafadeoutcomplete', () => scene.scene.start(key, data));
 }
 
-export function muteButton(scene, x = 462, y = 16) {
+export function muteButton(scene, x = V.x1 - 18, y = 16) {
   const g = scene.add.graphics().setDepth(1000);
   const upd = () => {
     g.clear();
@@ -103,7 +104,7 @@ export function rays(scene, colA = 0x2b1055, colB = 0x1a0b33, cx = 240, cy = 135
   scene.events.on('update', (t, d) => {
     if (!g.active) return;
     a += d * 0.00008; g.clear();
-    g.fillStyle(colB, 1).fillRect(0, 0, 480, 270);
+    g.fillStyle(colB, 1).fillRect(-80, 0, 640, 270);
     g.fillStyle(colA, 1);
     const n = 16;
     for (let i = 0; i < n; i++) {

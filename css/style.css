@@ -15,6 +15,6 @@ body::before { content: "."; font-family: Arial; position: absolute; opacity: 0;
 .net-input::placeholder { color: #6a5a8a; }
 .net-input:focus { border-color: #3dd6ff; }
 /* abajo a la derecha, sobre el dibujo: centrado tapaba los últimos botones del menú */
-#install { display: none; position: fixed; z-index: 6; box-sizing: border-box; right: calc(100vw - var(--x, 0px) - var(--w, 100vw) + max(0px, (var(--w, 100vw) - var(--h, 100vh) * 16 / 9) / 2) + 6px); bottom: calc(100vh - var(--y, 0px) - var(--h, 100vh) + max(0px, (var(--h, 100vh) - var(--w, 100vw) * 9 / 16) / 2) + 6px); max-width: calc(min(var(--w, 100vw), var(--h, 100vh) * 16 / 9) * .5); align-items: center; gap: 8px; padding: 6px 8px; background: rgba(20, 12, 28, 0.92); border: 2px solid #ffd23f; color: #ffffff; font: 11px/1.35 system-ui, sans-serif; touch-action: manipulation; }
+#install { display: none; position: fixed; z-index: 6; box-sizing: border-box; right: calc(var(--dx, 0px) + 6px); bottom: calc(var(--dy, 0px) + 6px); max-width: calc(var(--jw, 100vw) * .45); align-items: center; gap: 8px; padding: 6px 8px; background: rgba(20, 12, 28, 0.92); border: 2px solid #ffd23f; color: #ffffff; font: 11px/1.35 system-ui, sans-serif; touch-action: manipulation; }
 #install button { font: 8px "Press Start 2P", monospace; white-space: nowrap; padding: 6px 8px; background: #2ecc71; color: #fff; border: 2px solid #fff; cursor: pointer; }
 #install .x { cursor: pointer; color: #a08ac0; padding: 4px; }

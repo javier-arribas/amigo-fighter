@@ -58,7 +58,7 @@ export class VersusSelect extends Phaser.Scene {
     // panel central
     this.center = this.add.container(0, 0);
     button(this, 240, 14, '◀ MENÚ', () => fadeTo(this, 'Title'), { w: 74, h: 20, color: 0x555577 });
-    muteButton(this, 462, 248);
+    muteButton(this, undefined, 248);
     this.setPhase(0);
     this.keys();
   }

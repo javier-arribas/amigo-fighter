@@ -1,4 +1,4 @@
-// Página del móvil: mira a UN jugador, reconoce sus movimientos y manda solo las acciones al ordenador.
+// Página del móvil: mira a UN jugador y manda al ordenador sus acciones y una foto del K.O.
 import { Cam } from './juego.js';
 import { K, GOLPES } from '../net/Moviles.js';
 import { encuadrar } from '../encuadre.js';
@@ -15,7 +15,7 @@ const estado = (a, b) => Cam.texto((m ? 'JUGADOR ' + (j + 1) + ' · ' : '') + a,
 const enviar = d => { if (conn?.open) conn.send(d); };
 
 if (!m) { estado('FALTA EL CÓDIGO', 'Escanea el QR que sale en la pantalla del ordenador.'); Cam.ui.saltar.hidden = true; }
-else estado('MÓVIL COMO CÁMARA', 'Apóyalo junto a la pantalla, mirando hacia ti. El vídeo no sale de este móvil: solo se mandan los golpes.');
+else estado('MÓVIL COMO CÁMARA', 'Apóyalo junto a la pantalla, mirando hacia ti. El vídeo no sale de este móvil: al ordenador solo van los golpes y una foto del K.O.');
 
 Cam.ui.saltar.onclick = async () => {
   Cam.ui.saltar.hidden = true;
@@ -33,10 +33,19 @@ function conectar() {
   peer.on('open', () => {
     const c = peer.connect('mhfc-cam-' + m[1], { serialization: 'json', reliable: true, metadata: { j } });
     c.on('open', () => { clearTimeout(limite); conn = c; cuenta = GOLPES.map(() => 0); antes = {}; estado('CONECTADO', 'Elegid luchadores en el ordenador. Deja el móvil apoyado y ponte a unos 2 metros.'); });
-    c.on('data', d => { if (d?.t === 'calibra') calibrar(); else if (d?.t === 'centro') Cam.recentrar(); });
+    c.on('data', d => { if (d?.t === 'calibra') calibrar(); else if (d?.t === 'centro') Cam.recentrar(); else if (d?.t === 'foto') mandarFoto(); });
     c.on('close', otra);
   });
   peer.on('error', otra);
+}
+
+// a trozos, porque PeerJS no deja mandar mensajes grandes de una vez
+let ultimaFoto = -1e9;
+function mandarFoto() {
+  if (!Cam.activa || performance.now() - ultimaFoto < 3000) return;
+  ultimaFoto = performance.now();
+  const s = Cam.foto(720).toDataURL('image/jpeg', 0.75).split(',')[1], n = Math.ceil(s.length / 12000);
+  for (let i = 0; i < n && n <= 30; i++) enviar({ t: 'f', i, n, s: s.slice(i * 12000, (i + 1) * 12000) });
 }
 
 let vez = 0;

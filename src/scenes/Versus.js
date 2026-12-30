@@ -25,17 +25,17 @@ export class Versus extends Phaser.Scene {
     this.cameras.main.fadeIn(200);
 
     const g=this.add.graphics();
-    g.fillStyle(hexNum(shade(p1.especial.color,-.50))).fillRect(0,0,480,270);
-    g.fillStyle(hexNum(shade(p2.especial.color,-.55))).fillPoints([{x:270,y:0},{x:480,y:0},{x:480,y:270},{x:210,y:270}],true);
-    for(let i=0;i<30;i++)g.fillStyle(0xffffff,.07).fillRect(0,i*9,480,3);
+    g.fillStyle(hexNum(shade(p1.especial.color,-.50))).fillRect(-80, 0, 640, 270);
+    g.fillStyle(hexNum(shade(p2.especial.color,-.55))).fillPoints([{x:270,y:0},{x:560,y:0},{x:560,y:270},{x:210,y:270}],true);
+    for(let i=0;i<30;i++)g.fillStyle(0xffffff,.07).fillRect(-80,i*9,640,3);
     g.lineStyle(5,0x140c1c,1).lineBetween(270,0,210,270);
     g.lineStyle(2,0xffedb5,1).lineBetween(270,0,210,270);
     for(const x of [96,384]){
       g.fillStyle(0x140c1c).fillRect(x-76,27,152,170);
       g.lineStyle(1,0xffdc68).strokeRect(x-73,30,146,146);
     }
-    const pl = this.add.image(-120, 103, portraitKey(this, p1)).setDisplaySize(144, 144);
-    const pr = this.add.image(600, 103, portraitKey(this, p2, hidden)).setDisplaySize(144, 144).setFlipX(!hidden);
+    const pl = this.add.image(-200, 103, portraitKey(this, p1)).setDisplaySize(144, 144);
+    const pr = this.add.image(680, 103, portraitKey(this, p2, hidden)).setDisplaySize(144, 144).setFlipX(!hidden);
     this.tweens.add({ targets: pl, x: 96, duration: 380, ease: 'Cubic.out' });
     this.tweens.add({ targets: pr, x: 384, duration: 380, ease: 'Cubic.out' });
     txt(this, 96, 186, p1.nombre, 12, '#ffffff');
@@ -52,7 +52,7 @@ export class Versus extends Phaser.Scene {
     this.tweens.add({ targets: vs, angle: { from: -4, to: 4 }, duration: 120, yoyo: true, repeat: -1, delay: 700 });
 
     txt(this, 240, 16, label, 8, step && (step.boss || hidden) ? '#ff5a5a' : '#9ef0ff');
-    const gq = this.add.graphics(); gq.fillStyle(0x000000, 0.55).fillRect(0, 222, 480, 30);
+    const gq = this.add.graphics(); gq.fillStyle(0x000000, 0.55).fillRect(-80, 222, 640, 30);
     const q = txt(this, 240, 237, '', 8, '#ffffff', { wrap: 460 });
     this.time.delayedCall(700, () => typewriter(this, q, (hidden ? '???: ' : p2.nombre + ': ') + '«' + p2.frase + '»', 30));
 

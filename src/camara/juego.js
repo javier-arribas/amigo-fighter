@@ -1,6 +1,7 @@
 // Cámara dentro del juego: se enciende o se apaga desde los menús y da a Controls.js
 // las mismas acciones que el teclado. MediaPipe (25 MB) solo se descarga al encenderla.
 import { Moviles } from '../net/Moviles.js';
+import { V } from '../pantalla.js';
 import { Calibrador, Gestos, cuerpoVisible } from './Gestos.js';
 import { Camara, explicarError } from './Camara.js';     // MediaPipe no se descarga hasta encenderla
 
@@ -47,6 +48,7 @@ export const Cam = {
   modo: 'reposo',       // reposo · calibrar · jugar
   jugadores: [],        // { gestos, x, raw, t, visto }
   moviles: false,       // las cámaras son dos móviles (net/Moviles.js)
+  entrenado: false,     // ya se han practicado los movimientos desde que se encendió
   color: 0, alProgreso: null, alFotograma: null,
   cam: null, ui: null, fin: null, bucleOn: false, escucha: null,
 
@@ -103,7 +105,7 @@ export const Cam = {
     this.cam.flujo?.getVideoTracks()[0].addEventListener('ended', () => this.apagar());
   },
   apagar() {
-    this.activa = false; this.cam?.parar(); this.reposo(); this.jugadores = [];
+    this.activa = this.entrenado = false; this.cam?.parar(); this.reposo(); this.jugadores = [];
     if (this.moviles) { this.moviles = false; Moviles.cerrar(); }
   },
   async cambiar() {      // selfie <-> trasera
@@ -147,6 +149,18 @@ export const Cam = {
     if (this.moviles) return Moviles.posicion(i);
     const j = this.jugadores[i];
     return j?.visto ? j.gestos.posicion : null;
+  },
+
+  // fotos del momento (para el K.O.): una de esta cámara, o una de cada móvil. No se suben a ningún sitio.
+  async fotos() {
+    if (this.moviles) return Moviles.fotos();
+    return this.activa ? [this.foto(900)] : [];
+  },
+  foto(ancho) {
+    const v = this.ui.video, k = Math.min(1, ancho / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
+    c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+    const g = c.getContext('2d'); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(v, 0, 0, c.width, c.height);
+    return c;
   },
 
   // menús a distancia: cualquiera abre los brazos en cruz y se ejecuta fn (true si está disponible)
@@ -289,7 +303,7 @@ export const Cam = {
   colocar() {
     if (!this.ui.caja.classList.contains('mini')) return;
     const juego = document.querySelector('#game canvas'); if (!juego) return;      // en la página del móvil no hay juego
-    const r = juego.getBoundingClientRect(), w = r.width * 0.13, v = this.ui.video;
+    const r = juego.getBoundingClientRect(), w = r.width / V.w * 62, v = this.ui.video;
     const h = w * (v.videoHeight || 9) / (v.videoWidth || 16);
     Object.assign(this.ui.caja.style, { left: r.left + (r.width - w) / 2 + 'px', top: (this.escucha ? r.top + r.height * 0.015 : r.bottom - h - r.height * 0.008) + 'px', width: w + 'px', height: h + 'px' });
   },

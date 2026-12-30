@@ -81,7 +81,7 @@ export class Sala extends Phaser.Scene {
     Sound.init(); Sound.sfx('select');
     this.closePicker();
     const C = this.picker = this.add.container(0, 0).setDepth(100);
-    C.add(this.add.rectangle(240, 135, 480, 270, 0x05020c, 1).setInteractive());
+    C.add(this.add.rectangle(240, 135, 640, 270, 0x05020c, 1).setInteractive());
     C.add(txt(this, 240, 18, 'ELIGE TU LUCHADOR', 12, '#3d9bff'));
     const list = [...PERSONAJES, null];
     const COLS = 8, CELL = 40, GX = 240 - (COLS - 1) * CELL / 2;

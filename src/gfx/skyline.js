@@ -1,3 +1,4 @@
+import { llenar } from '../pantalla.js';
 // Píxeles grandes en el decorado, sin reducir la resolución de los retratos.
 export function skyline(scene) {
   const key = 'skyline';
@@ -46,7 +47,7 @@ export function skyline(scene) {
     ink(0,0,480,270,shade);
     scene.textures.addCanvas(key,canvas).setFilter(Phaser.Textures.FilterMode.NEAREST);
   }
-  scene.add.image(240,135,key);
+  llenar(scene, scene.add.image(240,135,key));
 }
 
 const inks = {

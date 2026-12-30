@@ -65,7 +65,7 @@ export class Ending extends Phaser.Scene {
   }
   update(t, d) {
     const dt = d / 1000;
-    for (const c of this.confetti) { c.vy += 300 * dt; c.vx *= 0.99; c.r.x += c.vx * dt; c.r.y += c.vy * dt; c.r.angle += c.spin; if (c.r.y > 290) { c.r.y = -10; c.r.x = Math.random() * 480; c.vy = 30; c.vx = (Math.random() - 0.5) * 40; } }
+    for (const c of this.confetti) { c.vy += 300 * dt; c.vx *= 0.99; c.r.x += c.vx * dt; c.r.y += c.vy * dt; c.r.angle += c.spin; if (c.r.y > 290) { c.r.y = -10; c.r.x = -80 + Math.random() * 640; c.vy = 30; c.vx = (Math.random() - 0.5) * 40; } }
   }
 }
 
@@ -75,8 +75,8 @@ export class Credits extends Phaser.Scene {
     this.going = false; this.leaving = false; this.kbArrows = null; this.optRow = 0; this.paused = false;
     this.cameras.main.fadeIn(400);
     Sound.music('ending');
-    this.add.rectangle(240, 135, 480, 270, 0x05020c);
-    for (let i = 0; i < 80; i++) this.add.rectangle(Math.random() * 480, Math.random() * 270, 1, 1, 0xffffff, Math.random());
+    this.add.rectangle(240, 135, 640, 270, 0x05020c);
+    for (let i = 0; i < 80; i++) this.add.rectangle(-80 + Math.random() * 640, Math.random() * 270, 1, 1, 0xffffff, Math.random());
     const c = this.add.container(0, 290);
     let y = 0;
     c.add(txt(this, 240, y, 'REPARTO', 16, '#ffd23f')); y += 44;

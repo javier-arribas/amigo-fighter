@@ -3,11 +3,12 @@ import { portraitBackground } from '../gfx/skyline.js';
 import { ALL, PROTA, LADDER } from '../game/progress.js';
 import { buildFighterTextures, buildFxTextures, buildProjectileTextures, customSpriteConfig } from '../gfx/sprites.js';
 import { txt } from '../ui.js';
+import { camara } from '../pantalla.js';
 
 export class Boot extends Phaser.Scene {
   constructor() { super('Boot'); }
   preload() {
-    this.cameras.main.setOrigin(0,0).setZoom(3);
+    camara(this);
     txt(this, 240, 135, 'CARGANDO...', 8);
     this.load.image('items', 'assets/objetos.webp');
     this.load.image('cover', 'assets/juanval.webp');

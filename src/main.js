@@ -12,35 +12,42 @@ import { Sala } from './scenes/Sala.js';
 import { Cuadro } from './scenes/Cuadro.js';
 import { Net } from './net/Net.js';
 import { Gallery } from './scenes/Gallery.js';
+import { Pista } from './scenes/Pista.js';
 import * as SPR from './gfx/sprites.js';
 import { encuadrar } from './encuadre.js';
+import { V, RES, ajustar, camara } from './pantalla.js';
 import { Cam } from './camara/juego.js';
 
 async function start() {
-  encuadrar(() => {
-    const e = window.__game?.scale;
+  const encaja = () => {
+    const caja = document.getElementById('game').getBoundingClientRect(), e = window.__game?.scale;
+    ajustar(window.__game, caja.width, caja.height);
     if (e?.canvas) { e.getParentBounds(); e.refresh(); }      // refresh() solo usa la medida vieja: hay que releerla antes
+    const l = window.__game?.canvas?.getBoundingClientRect();      // para el aviso de instalar, que va en su esquina
+    if (l) { document.documentElement.style.setProperty('--dx', innerWidth - l.right + 'px'); document.documentElement.style.setProperty('--dy', innerHeight - l.bottom + 'px'); document.documentElement.style.setProperty('--jw', l.width + 'px'); }
     if (Cam.ui) Cam.colocar();
-  });
+  };
+  encuadrar(encaja);
   await document.fonts.load('8px "Press Start 2P"').catch(()=>{});
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
-    width: 1440, height: 810,
+    width: V.w * RES, height: 270 * RES,
     pixelArt: false, antialias: true, roundPixels: false,
     backgroundColor: '#05020c',
     input: { activePointers: 4 },
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
-    scene: [Boot, Title, Intro, Mapa, VersusSelect, Opciones, Versus, Fight, Ending, Credits, Online, Sala, Cuadro, Gallery].map(Scene => class extends Scene {
+    scene: [Boot, Title, Intro, Mapa, VersusSelect, Opciones, Versus, Fight, Ending, Credits, Online, Sala, Cuadro, Gallery, Pista].map(Scene => class extends Scene {
       // El mundo conserva las coordenadas originales. La cámara renderiza a 3x.
       create(...args) {
-        this.cameras.main.setOrigin(0,0).setZoom(3);
+        camara(this);
         super.create(...args);
       }
     }),
   });
-  window.__game = game; window.__net = Net; window.__sprites = SPR;   // para pruebas y herramientas
+  window.__V = V; window.__game = game; window.__net = Net; window.__sprites = SPR;   // para pruebas y herramientas
   Net.game = game;
+  game.events.once('ready', encaja);
 }
 start();
 

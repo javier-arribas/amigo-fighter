@@ -1,5 +1,5 @@
 // Dos móviles como cámaras: el ordenador es la pantalla y cada móvil reconoce a un jugador.
-// Por la red solo viajan acciones (puño, patada...), nunca vídeo ni puntos del cuerpo.
+// Viajan solo las acciones (puño, patada...) y una foto del K.O., directas del móvil al ordenador. Nunca vídeo.
 const PREFIJO = 'mhfc-cam-';
 export const K = ['left', 'right', 'up', 'down', 'punch', 'kick', 'special'];
 export const GOLPES = ['up', 'punch', 'kick', 'special'];   // se cuentan, para no perder ninguno
@@ -46,6 +46,11 @@ export const Moviles = {
       if (L.c) GOLPES.forEach((k, j) => { if (c[j] > L.c[j]) { L.pulso[k] = t + PULSO; if (k === 'special') especial = true; } });
       L.c = c;
       if (especial) this.alGolpe?.();
+    } else if (d.t === 'f' && L.foto) {
+      // llega a trozos; solo se acepta un JPEG de tamaño razonable
+      const n = d.n | 0, k = d.i | 0; if (n < 1 || n > 30 || k < 0 || k >= n || typeof d.s !== 'string' || d.s.length > 14000) return;
+      L.foto.trozos[k] = d.s;
+      if (Object.keys(L.foto.trozos).length === n) { const s = L.foto.trozos.join(''); if (/^[A-Za-z0-9+/=]+$/.test(s)) L.foto.bien('data:image/jpeg;base64,' + s); }
     } else if (d.t === 'cal') { L.cal = { p: Math.min(1, Math.max(0, +d.p || 0)), m: String(d.m).slice(0, 10) }; }
   },
   conectado(i) { return !!this.lados[i].conn?.open; },
@@ -58,6 +63,15 @@ export const Moviles = {
     const r = {};
     K.forEach((k, j) => { r[k] = GOLPES.includes(k) ? (L.pulso[k] || 0) > t : !!(L.h & (1 << j)); });
     return r;
+  },
+  // pide a cada móvil su foto del K.O.; espera 4 s como mucho y devuelve las que lleguen
+  fotos() {
+    return Promise.all([0, 1].map(i => new Promise(bien => {
+      const L = this.lados[i]; if (!L.conn?.open) return bien(null);
+      const limite = setTimeout(() => { L.foto = null; bien(null); }, 4000);
+      L.foto = { trozos: [], bien: url => { clearTimeout(limite); L.foto = null; const im = new Image(); im.onload = () => bien(im); im.onerror = () => bien(null); im.src = url; } };
+      L.conn.send({ t: 'foto' });
+    }))).then(f => f.filter(Boolean));
   },
   posicion(i) { const L = this.lados[i]; return L.conn && L.visto && performance.now() - L.t < CADUCA ? L.x : null; },
   cerrar() { try { this.peer?.destroy(); } catch (e) {} this.peer = null; this.lados = [nuevo(), nuevo()]; this.alGolpe = this.alCambiar = null; },

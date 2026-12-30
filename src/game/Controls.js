@@ -1,5 +1,6 @@
 // Entrada unificada: teclado + controles táctiles (cruceta virtual + 3 botones) + cámara
 import { Cam } from '../camara/juego.js';
+import { V, alAncho } from '../pantalla.js';
 const KEYS = ['left', 'right', 'up', 'down', 'punch', 'kick', 'special'];
 
 export function emptyInput() {
@@ -39,9 +40,11 @@ export class Controls {
       { k: 'kick', x: 430, y: 204, r: 25, label: 'K', col: 0x4fa3ff },
       { k: 'special', x: 404, y: 148, r: 22, label: '★', col: 0xffd23f },
     ];
-    this.g = s.add.graphics().setDepth(900).setScrollFactor(0);
+    this.g = s.add.graphics().setDepth(900);
     this.labels = this.btns.map(b => s.add.text(b.x, b.y + 1, b.label, { fontFamily: '"Press Start 2P"', resolution: 3, fontSize: '12px', color: '#ffffff' }).setOrigin(0.5).setDepth(901).setAlpha(0.9));
     this.knob = { x: 0, y: 0 };
+    const x = this.btns.map(b => b.x);
+    alAncho(s, () => { this.pad.x = V.x0 + 68; this.btns.forEach((b, i) => { b.x = x[i] + V.x1 - 480; this.labels[i].x = b.x; }); });
   }
 
   readTouch(raw) {

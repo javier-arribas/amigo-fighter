@@ -6,8 +6,8 @@ export class Intro extends Phaser.Scene {
   create() {
     this.ready = false;
     this.cameras.main.fadeIn(300);
-    this.add.rectangle(240,135,480,270,0x08040f);
-    for(let i=0;i<70;i++)this.add.rectangle(Math.random()*480,Math.random()*270,1,1,0xffffff,Math.random());
+    this.add.rectangle(240, 135, 640, 270,0x08040f);
+    for(let i=0;i<70;i++)this.add.rectangle(-80 + Math.random() * 640,Math.random()*270,1,1,0xffffff,Math.random());
     const t = txt(this, 240, 70, '', 8, '#ffffff', { lineSpacing: 8 });
     const tw = typewriter(this, t, JUEGO.dedicatoria.join('\n'), 30, () => this.showHelp());
     this.input.on('pointerup', () => { if (!tw.done) tw.skip(); else if (this.ready) fadeTo(this, 'Mapa'); });

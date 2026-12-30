@@ -72,7 +72,7 @@ export class Cuadro extends Phaser.Scene {
       L.add(txt(this, 420, 214, s.name, 12, '#ffd23f'));
       L.add(txt(this, 420, 230, s.cpu ? '(LA CPU...)' : '¡ENHORABUENA!', 8, '#ffffff').setScale(0.75));
       for (let i = 0; i < 30; i++) {
-        const c = this.add.rectangle(Math.random() * 480, -10 - Math.random() * 200, 3, 5, [0xffd23f, 0xff4f6d, 0x3dd6ff, 0x7bff8a][i % 4]); L.add(c);
+        const c = this.add.rectangle(-80 + Math.random() * 640, -10 - Math.random() * 200, 3, 5, [0xffd23f, 0xff4f6d, 0x3dd6ff, 0x7bff8a][i % 4]); L.add(c);
         this.tweens.add({ targets: c, y: 290, angle: 360, duration: 2500 + Math.random() * 2000, repeat: -1, delay: Math.random() * 1500 });
       }
     }

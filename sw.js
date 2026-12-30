@@ -1,5 +1,5 @@
 // Generado por tools/build_sw.py
-const CACHE = 'amigo-fighter-20261230152920';
+const CACHE = 'amigo-fighter-20261230154633';
 const FILES = [
   "./",
   "./assets/juanval.webp",
@@ -60,9 +60,14 @@ const FILES = [
   "./src/game/AI.js",
   "./src/game/Controls.js",
   "./src/game/Fighter.js",
+  "./src/game/caidos.js",
   "./src/game/corner.js",
+  "./src/game/entreno.js",
+  "./src/game/foto.js",
   "./src/game/items.js",
+  "./src/game/marcador.js",
   "./src/game/progress.js",
+  "./src/game/remate.js",
   "./src/gfx/skyline.js",
   "./src/gfx/sprites.js",
   "./src/gfx/stages.js",
@@ -70,6 +75,7 @@ const FILES = [
   "./src/net/Moviles.js",
   "./src/net/Net.js",
   "./src/net/netui.js",
+  "./src/pantalla.js",
   "./src/scenes/Boot.js",
   "./src/scenes/Cuadro.js",
   "./src/scenes/Ending.js",
@@ -79,6 +85,7 @@ const FILES = [
   "./src/scenes/Mapa.js",
   "./src/scenes/Online.js",
   "./src/scenes/Opciones.js",
+  "./src/scenes/Pista.js",
   "./src/scenes/Sala.js",
   "./src/scenes/Title.js",
   "./src/scenes/Versus.js",
