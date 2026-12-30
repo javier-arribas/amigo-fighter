@@ -14,8 +14,9 @@ export class Online extends Phaser.Scene {
     this.cameras.main.fadeIn(250);
     rays(this, 0x0f3a2a, 0x081a14, 240, 120);
     Sound.music('title');
-    txt(this, 240, 22, 'JUGAR ONLINE', 16, '#7bff8a');
-    txt(this, 240, 42, 'DE 2 A 8 MÓVILES: 1 CONTRA 1 O TORNEO', 8, '#9ef0ff').setScale(0.75);
+    const torneo = this.data_.modo === 'torneo';
+    txt(this, 240, 22, torneo ? 'TORNEO ONLINE' : 'JUGAR ONLINE', 16, '#7bff8a');
+    txt(this, 240, 42, torneo ? 'DE 2 A 8 MÓVILES. GANA EL ÚLTIMO EN PIE' : '1 CONTRA 1, CADA UNO CON SU MÓVIL', 8, '#9ef0ff').setScale(0.75);
 
     txt(this, 240, 64, 'TU NOMBRE', 8, '#ffd23f');
     let saved = ''; try { saved = localStorage.getItem(KEY_NAME) || ''; } catch (e) {}
@@ -48,7 +49,7 @@ export class Online extends Phaser.Scene {
     if (this.busy) return; Sound.init();
     const n = this.nombre(); if (!n) return;
     this.busy = true; Sound.sfx('confirm'); this.say('CREANDO SALA...', '#ffd23f');
-    try { await Net.host(n); Net.game = this.game; fadeTo(this, 'Sala'); }
+    try { await Net.host(n); if (this.data_.modo) Net.setModo(this.data_.modo); Net.game = this.game; fadeTo(this, 'Sala'); }
     catch (e) { this.busy = false; this.say('NO SE HA PODIDO CREAR LA SALA. ¿HAY INTERNET?', '#ff8a8a'); }
   }
 

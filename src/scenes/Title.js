@@ -34,21 +34,23 @@ export class Title extends Phaser.Scene {
   showMenu() {
     const items = [
       [storyInProgress() ? 'CONTINUAR HISTORIA' : 'MODO HISTORIA', () => this.story(), 0xe94560],
-      ['VERSUS CPU', () => fadeTo(this, 'VersusSelect', { amigo: false }), 0x3d7eff],
       ['2 JUGADORES EN VIVO', () => this.dosJugadores(), 0xe67e22],
-      ['ONLINE / TORNEO', () => fadeTo(this, 'Online'), 0x2ecc71],
-      ['OPCIONES', () => fadeTo(this, 'Opciones'), 0x555577],
+      ['ONLINE', () => fadeTo(this, 'Online', { modo: '1v1' }), 0x2ecc71],
+      ['TORNEO', () => fadeTo(this, 'Online', { modo: 'torneo' }), 0x8a5cff],
     ];
     this.btns = items.map(([label, fn, col], i) => {
       const b = button(this, 105, 126 + i * 26, label, fn, { color: col, w: 172, h: 22 });
       b.setAlpha(0); this.tweens.add({ targets: b, alpha: 1, duration: 200, delay: i * 80 });
       return { b, fn };
     });
-    this.btns.push({ fn: camButton(this, 105, 126 + items.length * 26, { w: 172, h: 22 }).pulsa });
+    // ajustes, en una fila aparte debajo de los modos
+    const y = 126 + items.length * 26, ops = () => fadeTo(this, 'Opciones');
+    button(this, 55, y, 'OPCIONES', ops, { color: 0x555577, w: 72, h: 22 });
+    this.btns.push({ fn: ops }, { x: 95, fn: camButton(this, 144, y, { w: 94, h: 22 }).pulsa });
     // teclado: flechas + Enter/J
     this.sel = 0;
     const mark = txt(this, 9, 126, '▶', 8, '#ffd23f');
-    const upd = () => { mark.y = 126 + this.sel * 26; };
+    const upd = () => { const x = this.btns[this.sel].x; mark.setPosition(x || 9, 126 + Math.min(this.sel, items.length) * 26).setDepth(5); };
     if (this.input.keyboard) {
       this.input.keyboard.on('keydown-UP', () => { this.sel = (this.sel + this.btns.length - 1) % this.btns.length; upd(); Sound.sfx('select'); });
       this.input.keyboard.on('keydown-DOWN', () => { this.sel = (this.sel + 1) % this.btns.length; upd(); Sound.sfx('select'); });

@@ -1,6 +1,9 @@
 // Página del móvil: mira a UN jugador, reconoce sus movimientos y manda solo las acciones al ordenador.
 import { Cam } from './juego.js';
 import { K, GOLPES } from '../net/Moviles.js';
+import { encuadrar } from '../encuadre.js';
+
+encuadrar();
 
 const m = location.hash.match(/^#([0-9a-f]{24})([12])$/);
 const j = m ? +m[2] - 1 : 0;

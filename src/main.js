@@ -13,8 +13,15 @@ import { Cuadro } from './scenes/Cuadro.js';
 import { Net } from './net/Net.js';
 import { Gallery } from './scenes/Gallery.js';
 import * as SPR from './gfx/sprites.js';
+import { encuadrar } from './encuadre.js';
+import { Cam } from './camara/juego.js';
 
 async function start() {
+  encuadrar(() => {
+    const e = window.__game?.scale;
+    if (e?.canvas) { e.getParentBounds(); e.refresh(); }      // refresh() solo usa la medida vieja: hay que releerla antes
+    if (Cam.ui) Cam.colocar();
+  });
   await document.fonts.load('8px "Press Start 2P"').catch(()=>{});
   const game = new Phaser.Game({
     type: Phaser.AUTO,

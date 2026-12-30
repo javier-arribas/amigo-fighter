@@ -28,16 +28,9 @@ export function difficulty(step) {
   return 0.25 + 0.60 * (i / Math.max(1, RIVALES.length - 1));
 }
 
-export const DIFICULTADES = [
-  { nombre: 'FÁCIL', nivel: 0.25 },
-  { nombre: 'NORMAL', nivel: 0.55 },
-  { nombre: 'DIFÍCIL', nivel: 0.8 },
-  { nombre: 'LEYENDA', nivel: 1 },
-];
-
 const KEY = 'amigoFighter_v2';
 const clone = (o) => JSON.parse(JSON.stringify(o));
-const DEFAULT = { next: 0, ally: null, done: false, vs: { p1: null, p2: null, stage: 0, dif: 1 } };
+const DEFAULT = { next: 0, ally: null, done: false, vs: { p1: null, p2: null, stage: 0 } };
 export const Save = {
   data: clone(DEFAULT),
   load() {
