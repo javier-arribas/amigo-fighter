@@ -29,7 +29,7 @@ export function equipItems(roster) {
       vuelo:{speed,dmg,spin,ground}, altoImagen:16,
       curva:['perico','javi','diego'].includes(def.id),
     };
-    if (!def.especial2) def.especial2=def.item;
+    if (!def.especial2 && !def.soloUnAtaque) def.especial2=def.item;
   }
 }
 

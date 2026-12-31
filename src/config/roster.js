@@ -81,10 +81,11 @@ export const JUEGO = {
   dedicatoria: [
     'JUANVAL:',
     '',
-    'Te hemos preparado un regalo.',
+    'Te he preparado un regalo.',
     'Art dice que para abrirlo hay que ganarle.',
     'Los otros doce se han venido arriba.',
     'Gánales y se unirán a tu esquina.',
+    'Con cariño, Javi.',
   ],
   // se muestra al pasarse el modo historia
   mensajeVictoria: [
@@ -115,7 +116,7 @@ export const PERSONAJES = [
   {
     id: 'juanval', nombre: 'JUANVAL',
     frase: '¡Ataque del macaco!',
-    gana: '¡Osu!',                                           // [PENDIENTE]
+    gana: '¡En tu cara, pringao!',
     derrota: 'Necesito... otro cinturón.',                   // [PENDIENTE]
     escala: 0.92,
     look: { piel: '#e3b48f', pelo: 'flequillo', colorPelo: '#2b1d14', ojos: '#4a2c18', boca: 'picara', ropa: 'kimono', color: '#f4f1ea', cam2: '#d8d3c4', pantalon: '#f4f1ea', zapas: '#e3b48f', manga: 'larga', acc: '#151515', extras: { caraRedonda: true, munequeras: "#e33824" } },
@@ -140,7 +141,7 @@ export const PERSONAJES = [
   },
   {
     id: 'wark', nombre: 'WARK',
-    frase: 'Si yo no puedo, tú tampoco.',                    // (prov.)
+    frase: 'Si el gluten no me para, ¡tú tampoco lo harás!',
     gana: '¡Me voy a fumar uno!',
     derrota: '¿Eso llevaba trigo? Si me eliges, al otro le dejo sin energía.',
     escala: 1.0,
@@ -154,7 +155,7 @@ export const PERSONAJES = [
   {
     id: 'tadeo', nombre: 'TADEO',
     frase: 'Abre la boca y di «aaah».',                      // [PENDIENTE]
-    gana: '¡Ni una se me escapa!',                           // [PENDIENTE]
+    gana: '¡Ni mil jugadores pueden con este arquero, papá!',
     derrota: 'Te receto una revancha. Y si te quedas a media vida, te curo yo.',
     escala: 1.0,
     look: { piel: '#e6b892', pelo: 'rizoGrande', colorPelo: '#2e1f17', ojos: '#4a2c18', boca: 'grande', ojosEntrecerrados: true, gafas: 'protectoras', ropa: 'bata', cruz: true, interior: '#1b1b1f', color: '#f4f6f8', pantalon: '#2f3542', zapas: '#2a2a30', manga: 'larga', extras: { caraRedonda: true, guantes: '#ff7a1a' } },
@@ -179,7 +180,7 @@ export const PERSONAJES = [
     foto: 'assets/retratos/fer.webp', sprite: { src: 'assets/sprites/fer.webp', frameW: 336, frameH: 288, atlas: true },
   },
   {
-    id: 'perico', nombre: 'PERICO',
+    id: 'perico', nombre: 'PERICO', soloUnAtaque: true,
     frase: 'Receta: bajo a tope y pastillita.',              // (prov.)
     gana: '¡Makinero hasta la muerte!',
     derrota: 'Se ha rayado el vinilo. Te pongo otra y salimos a por el siguiente.',
@@ -218,9 +219,9 @@ export const PERSONAJES = [
     foto: 'assets/retratos/fayos.webp', sprite: { src: 'assets/sprites/fayos.webp', frameW: 336, frameH: 288, atlas: true },
   },
   {
-    id: 'cardenas', nombre: 'CARDENASTY',
+    id: 'cardenas', nombre: 'CARDENASTY', soloUnAtaque: true,
     frase: '¡Ni dioses, ni amos, ni lunes!',
-    gana: '¡Tus bienes han sido colectivizados!',
+    gana: '¡CONCHA TU MADRE, HUEVÓN!',
     derrota: 'Tranquilo, primo. La próxima lata es para ti. Te lleno la barra.',
     escala: 1.0,
     look: { piel: '#efc4a0', pelo: 'degradadoAlto', colorPelo: '#1e1511', ojos: '#4a2c18', boca: 'sonrisa', ropa: 'chandal', abierta: true, interior: '#f4f4f4', color: '#1d3f8f', cam2: '#f4f4f4', pantalon: '#1d3f8f', zapas: '#f4f4f4', manga: 'larga', extras: { cadena: true } },
