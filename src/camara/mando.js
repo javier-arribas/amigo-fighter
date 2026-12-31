@@ -17,12 +17,15 @@ const enviar = d => { if (conn?.open) conn.send(d); };
 
 // ---------- cámara ----------
 // El enlace con el ordenador se hace nada más abrir; la cámara va aparte y se le cuenta cómo va.
-let camara = 'espera', enlace = 'Conectando con el ordenador...', ayuda = '';
+let camara = 'espera', enlace = 'Se conectará con el ordenador al encender la cámara.', ayuda = '', fallos = 0, reintenta = null;
 const android = /Android/.test(navigator.userAgent);
 const otraApp = /; wv\)|Version\/4\.0 Chrome|Instagram|FBAN|FBAV|WhatsApp|TikTok/.test(navigator.userAgent) || !navigator.mediaDevices?.getUserMedia;
 Cam.alEstado = s => {
   const cortada = camara === 'lista' && s === 'espera';       // el sistema ha quitado la cámara
   camara = s; enviar({ t: 'est', s });
+  // Hasta que no hay permiso de cámara, el navegador esconde la dirección del móvil en la wifi y algunos
+  // Android no llegan al ordenador. Con el permiso recién dado se vuelve a intentar ya con la buena.
+  if (s === 'cargando' && !conn) { fallos = 0; reintenta?.(); }
   if (cortada) setTimeout(() => { listo = false; Cam.pantalla('grande'); Cam.ui.cambiar.hidden = true; Cam.ui.saltar.hidden = false; pinta(); });
 };
 
@@ -56,28 +59,37 @@ Cam.ui.saltar.onclick = async () => {
 };
 
 // ---------- enlace con el ordenador ----------
+// para saber por qué no conecta: qué tipo de direcciones tiene cada lado, sin enseñar ninguna
+function pistas(c) {
+  const pc = c?.peerConnection; if (!pc) return 'sin canal';
+  const tipos = d => [...new Set((d?.sdp.match(/a=candidate:.*/g) || []).map(l => /\.local/.test(l) ? 'oculta' : (l.match(/typ (\w+)/) || [])[1]))].join('+') || 'nada';
+  return 'móvil ' + tipos(pc.localDescription) + ' · PC ' + tipos(pc.remoteDescription) + ' · ' + pc.iceConnectionState;
+}
 function conectar() {
   const peer = new window.Peer(RED);
-  let hecho = false, servidor = false;
+  let hecho = false, servidor = false, canal = null;
   const otra = e => {
     if (hecho) return; hecho = true; clearTimeout(limite);
-    const habia = !!conn; conn = null; listo = false;
+    const habia = !!conn, detalle = pistas(canal); conn = null; reintenta = null; listo = false;
     if (camara === 'lista') { Cam.reposo(); Cam.pantalla('grande'); }
     try { peer.destroy(); } catch (x) {}
-    ayuda = e?.type === 'peer-unavailable' ? 'Ese código ya no vale. Escanea el QR que sale ahora en el ordenador.'
+    ayuda = e === 'ya' ? '' : e?.type === 'peer-unavailable' ? 'Ese código ya no vale. Escanea el QR que sale ahora en el ordenador.'
       : !servidor ? 'No hay internet en este móvil. Reintentando...'
       : habia ? 'Se ha cortado. Reintentando...'
-      : 'Vuestras redes no se dejan conectar entre sí. Poned el móvil y el ordenador en la misma wifi, o que el ordenador use la conexión compartida del móvil. Reintentando...';
-    pinta(); setTimeout(conectar, 2500);
+      : camara !== 'cargando' && camara !== 'lista' ? ''        // sin cámara es normal: se reintenta al darle permiso
+      : ++fallos < 2 ? 'Está tardando. Probando otra vez...'
+      : 'El móvil no llega al ordenador. Si tienes una VPN o un bloqueador de anuncios en este móvil, apágalo. Mira que no esté en la wifi de invitados ni con datos móviles. Sigo probando...\nDetalle: ' + detalle;
+    pinta(); setTimeout(conectar, e === 'ya' ? 50 : 2500);
   };
   const fuera = () => {
     hecho = true; clearTimeout(limite); conn = null; listo = false; Cam.apagar(); Cam.pantalla('grande'); try { peer.destroy(); } catch (x) {}
     setTimeout(() => { Cam.quitarBotones(); Cam.ui.cambiar.hidden = true; Cam.ui.saltar.hidden = false; Cam.ui.saltar.textContent = 'USAR ESTE'; Cam.ui.saltar.onclick = () => location.reload(); estado('ABIERTO EN OTRO SITIO', 'Este código se está usando en otra pestaña o en otro móvil.'); }, 50);
   };
-  const limite = setTimeout(otra, 15000);
+  reintenta = () => otra('ya');
+  const limite = setTimeout(otra, 12000);
   peer.on('open', () => {
     servidor = true;
-    const c = peer.connect('mhfc-cam-' + m[1], { serialization: 'json', reliable: true, metadata: { j, v: 2 } });
+    const c = canal = peer.connect('mhfc-cam-' + m[1], { serialization: 'json', reliable: true, metadata: { j, v: 2 } });
     c.on('open', () => { clearTimeout(limite); conn = c; ayuda = ''; enlace = 'Conectado con el ordenador.'; cuenta = GOLPES.map(() => 0); antes = {}; enviar({ t: 'est', s: camara }); pinta(); });
     c.on('data', d => { if (d?.t === 'calibra') { if (camara === 'lista') calibrar(); } else if (d?.t === 'centro') Cam.recentrar(); else if (d?.t === 'foto') mandarFoto(); else if (d?.t === 'fuera') fuera(); });
     c.on('close', otra);

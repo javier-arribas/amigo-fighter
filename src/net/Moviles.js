@@ -29,6 +29,8 @@ export const Moviles = {
   entra(conn) {
     const i = conn.metadata?.j;
     if (i !== 0 && i !== 1) return conn.close();
+    // ya ha escaneado, aunque todavía no se haya abierto el canal
+    if (!this.enlazado(i)) { this.lados[i].visita = performance.now(); this.alCambiar?.(); }
     conn.on('open', () => {
       const viejo = this.lados[i].conn;
       // los móviles con la versión antigua solo se conectan cuando su cámara ya va

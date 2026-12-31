@@ -214,7 +214,7 @@ export const Cam = {
   },
   // qué le falta a cada móvil, para verlo desde el ordenador
   pasoMovil(i) {
-    if (!Moviles.enlazado(i)) return 'ESCANÉAME';
+    if (!Moviles.enlazado(i)) return Moviles.lados[i].visita ? 'MÓVIL ENCONTRADO: ENCIENDE SU CÁMARA' : 'ESCANÉAME';
     return { espera: 'PULSA «ENCENDER CÁMARA» EN EL MÓVIL', permiso: 'PULSA «PERMITIR» EN EL MÓVIL', cargando: 'CARGANDO...', bloqueada: 'CÁMARA BLOQUEADA: MIRA EL MÓVIL', error: 'LA CÁMARA FALLA: MIRA EL MÓVIL', lista: 'LISTO' }[Moviles.lados[i].est];
   },
   tarjetaQR(i) {
