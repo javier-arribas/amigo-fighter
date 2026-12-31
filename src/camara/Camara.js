@@ -8,7 +8,13 @@ export class Camara {
   async iniciar(alPermiso) {
     if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('sin https'), { name: 'SinHttps' });
     const turno = ++this.turno;
-    const flujo = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: this.trasera ? 'environment' : 'user', ...this.tamano, frameRate: { ideal: 30 } } });
+    const lado = { facingMode: this.trasera ? 'environment' : 'user' };
+    const pedir = video => navigator.mediaDevices.getUserMedia({ audio: false, video });
+    const flujo = await pedir({ ...lado, ...this.tamano, frameRate: { ideal: 30 } }).catch(async e => {
+      if (['NotAllowedError', 'NotFoundError', 'SecurityError'].includes(e.name) || turno !== this.turno) throw e;
+      await new Promise(r => setTimeout(r, 500));            // algunos Android no aceptan ese tamaño, o tardan en soltar la cámara
+      return pedir(lado);
+    });
     if (turno !== this.turno) { flujo.getTracks().forEach(t => t.stop()); return; }
     this.flujo = flujo; alPermiso?.();
     this.video.srcObject = flujo;
@@ -71,7 +77,7 @@ function crearHilo() {
   return new Promise((bien, mal) => {
     const w = new Worker(new URL('./detector-hilo.js', import.meta.url), { type: 'module' });
     const falla = m => { clearTimeout(limite); w.terminate(); mal(new Error(m)); };
-    const limite = setTimeout(() => falla('tarda demasiado'), 25000);
+    const limite = setTimeout(() => falla('tarda demasiado'), 60000);
     const d = {
       hilo: true, ocupado: false, resultado: null, error: null,
       async pedir(video) {

@@ -1,12 +1,15 @@
 // Dos móviles como cámaras: el ordenador es la pantalla y cada móvil reconoce a un jugador.
 // Viajan solo las acciones (puño, patada...) y una foto del K.O., directas del móvil al ordenador. Nunca vídeo.
+import { RED } from './red.js';
 const PREFIJO = 'mhfc-cam-';
 export const K = ['left', 'right', 'up', 'down', 'punch', 'kick', 'special'];
 export const GOLPES = ['up', 'punch', 'kick', 'special'];   // se cuentan, para no perder ninguno
 const PULSO = 130, CADUCA = 1200;
 // el código va en el QR y es imposible de adivinar: solo entra quien lo escanea
 const codigo = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(16).padStart(2, '0')).join('');
-const nuevo = () => ({ conn: null, h: 0, c: null, pulso: {}, t: 0, visto: false, cal: null });
+const nuevo = () => ({ conn: null, h: 0, c: null, pulso: {}, t: 0, visto: false, cal: null, lista: false, est: '' });
+// lo que cuenta el móvil sobre su cámara
+const ESTADOS = ['espera', 'permiso', 'cargando', 'bloqueada', 'error', 'lista'];
 
 export const Moviles = {
   peer: null, code: null, lados: [nuevo(), nuevo()], alCambiar: null, alGolpe: null,
@@ -14,7 +17,7 @@ export const Moviles = {
   abrir() {
     this.cerrar(); this.code = codigo();
     return new Promise((bien, mal) => {
-      const peer = this.peer = new window.Peer(PREFIJO + this.code, { debug: 0 });
+      const peer = this.peer = new window.Peer(PREFIJO + this.code, RED);
       const limite = setTimeout(() => mal(new Error('sin respuesta')), 15000);
       peer.on('open', () => { clearTimeout(limite); bien(); });
       peer.on('error', e => { clearTimeout(limite); mal(e); });
@@ -28,8 +31,11 @@ export const Moviles = {
     if (i !== 0 && i !== 1) return conn.close();
     conn.on('open', () => {
       const viejo = this.lados[i].conn;
-      this.lados[i] = { ...nuevo(), conn };
-      viejo?.close();                                        // el mismo móvil que vuelve a entrar
+      // los móviles con la versión antigua solo se conectan cuando su cámara ya va
+      const vieja = !(conn.metadata?.v >= 2);
+      this.lados[i] = { ...nuevo(), conn, lista: vieja, est: vieja ? 'lista' : 'espera' };
+      // el mismo QR abierto en otro sitio: manda el último, y al anterior se le dice que no insista
+      if (viejo) { try { viejo.send({ t: 'fuera' }); } catch (e) {} setTimeout(() => viejo.close(), 400); }
       this.alCambiar?.();
     });
     conn.on('data', d => { if (this.lados[i].conn === conn) this.recibe(this.lados[i], d); });
@@ -38,7 +44,9 @@ export const Moviles = {
   },
   recibe(L, d) {
     if (!d || typeof d !== 'object') return;
-    if (d.t === 'e' && Array.isArray(d.c)) {
+    if (d.t === 'est' && ESTADOS.includes(d.s)) {
+      L.est = d.s; L.lista = d.s === 'lista'; this.alCambiar?.();
+    } else if (d.t === 'e' && Array.isArray(d.c)) {
       const t = performance.now(); let especial = false;
       L.h = d.h | 0; L.t = t; L.visto = !!d.v;
       L.x = Number.isFinite(d.x) ? Math.max(-3, Math.min(3, d.x)) : L.h & 1 ? -1.5 : L.h & 2 ? 1.5 : 0;
@@ -53,7 +61,8 @@ export const Moviles = {
       if (Object.keys(L.foto.trozos).length === n) { const s = L.foto.trozos.join(''); if (/^[A-Za-z0-9+/=]+$/.test(s)) L.foto.bien('data:image/jpeg;base64,' + s); }
     } else if (d.t === 'cal') { L.cal = { p: Math.min(1, Math.max(0, +d.p || 0)), m: String(d.m).slice(0, 10) }; }
   },
-  conectado(i) { return !!this.lados[i].conn?.open; },
+  enlazado(i) { return !!this.lados[i].conn?.open; },
+  conectado(i) { return this.enlazado(i) && this.lados[i].lista; },       // enlazado y con la cámara en marcha
   todos() { return this.conectado(0) && this.conectado(1); },
   enviar(m) { this.lados.forEach(L => { if (L.conn?.open) L.conn.send(m); }); },
   calibrar() { this.lados.forEach(L => { L.cal = null; }); this.enviar({ t: 'calibra' }); },

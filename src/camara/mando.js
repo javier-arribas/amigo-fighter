@@ -1,6 +1,7 @@
 // Página del móvil: mira a UN jugador y manda al ordenador sus acciones y una foto del K.O.
 import { Cam } from './juego.js';
 import { K, GOLPES } from '../net/Moviles.js';
+import { RED } from '../net/red.js';
 import { encuadrar } from '../encuadre.js';
 
 encuadrar();
@@ -14,26 +15,71 @@ Cam.color = j;
 const estado = (a, b) => Cam.texto((m ? 'JUGADOR ' + (j + 1) + ' · ' : '') + a, b);
 const enviar = d => { if (conn?.open) conn.send(d); };
 
+// ---------- cámara ----------
+// El enlace con el ordenador se hace nada más abrir; la cámara va aparte y se le cuenta cómo va.
+let camara = 'espera', enlace = 'Conectando con el ordenador...', ayuda = '';
+const android = /Android/.test(navigator.userAgent);
+const otraApp = /; wv\)|Version\/4\.0 Chrome|Instagram|FBAN|FBAV|WhatsApp|TikTok/.test(navigator.userAgent) || !navigator.mediaDevices?.getUserMedia;
+Cam.alEstado = s => {
+  const cortada = camara === 'lista' && s === 'espera';       // el sistema ha quitado la cámara
+  camara = s; enviar({ t: 'est', s });
+  if (cortada) setTimeout(() => { listo = false; Cam.pantalla('grande'); Cam.ui.cambiar.hidden = true; Cam.ui.saltar.hidden = false; pinta(); });
+};
+
+function pinta() {
+  if (camara === 'espera') estado('MÓVIL COMO CÁMARA', (otraApp ? 'Lo has abierto dentro de otra aplicación y ahí la cámara no suele funcionar. ' + (android ? 'Pulsa ABRIR EN CHROME.' : 'Copia el enlace y ábrelo en Safari.') : 'Pulsa el botón y luego «Permitir». Apóyalo junto a la pantalla, mirando hacia ti.') + '\nEl vídeo no sale de este móvil: al ordenador solo van los golpes y una foto del K.O.\n' + (ayuda || enlace));
+  else if (camara === 'lista' && !listo && Cam.modo === 'reposo') {
+    if (conn?.open) estado('CONECTADO', 'Elegid luchadores en el ordenador. Deja el móvil apoyado y ponte a unos 2 metros.');
+    else estado(ayuda ? 'SIN CONEXIÓN' : 'CONECTANDO...', ayuda || 'Buscando el ordenador.');
+  }
+}
+
+function boton(caja, texto, fn, principal) {
+  const b = document.createElement('button'); b.className = 'pasajero' + (principal ? ' principal' : ''); b.textContent = texto; b.onclick = () => fn(b); caja.append(b);
+}
+// los lectores de QR de algunos Android abren su propio navegador, que no puede pedir la cámara
+Cam.extras = caja => {
+  if (android) boton(caja, 'ABRIR EN CHROME', () => { location.href = 'intent://' + location.href.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end'; }, otraApp);
+  boton(caja, 'COPIAR ENLACE', async b => { try { await navigator.clipboard.writeText(location.href); b.textContent = 'COPIADO'; } catch (e) { prompt('Copia este enlace:', location.href); } });
+};
+
 if (!m) { estado('FALTA EL CÓDIGO', 'Escanea el QR que sale en la pantalla del ordenador.'); Cam.ui.saltar.hidden = true; }
-else estado('MÓVIL COMO CÁMARA', 'Apóyalo junto a la pantalla, mirando hacia ti. El vídeo no sale de este móvil: al ordenador solo van los golpes y una foto del K.O.');
+else { if (otraApp) Cam.extras(Cam.ui.caja.querySelector('.bot')); pinta(); conectar(); }
 
 Cam.ui.saltar.onclick = async () => {
   Cam.ui.saltar.hidden = true;
-  if (!await Cam.encender(true)) { Cam.pantalla('grande'); Cam.ui.saltar.hidden = false; Cam.ui.saltar.textContent = 'REINTENTAR'; Cam.ui.saltar.onclick = () => location.reload(); return; }
-  Cam.pantalla('grande'); Cam.ui.cambiar.hidden = false;
-  conectar();
+  const ok = await Cam.encender(true);
+  Cam.pantalla('grande');
+  if (ok) { Cam.ui.cambiar.hidden = false; Cam.alEstado('lista'); }
+  else { Cam.alEstado('espera'); Cam.ui.saltar.hidden = false; if (otraApp) Cam.extras(Cam.ui.caja.querySelector('.bot')); }
+  pinta();
 };
 
+// ---------- enlace con el ordenador ----------
 function conectar() {
-  estado('CONECTANDO...', 'Buscando el ordenador.');
-  const peer = new window.Peer({ debug: 0 });
-  let hecho = false;
-  const otra = () => { if (hecho) return; hecho = true; conn = null; listo = false; Cam.reposo(); Cam.pantalla('grande'); try { peer.destroy(); } catch (e) {} estado('SIN CONEXIÓN', 'Reintentando... Si no vuelve, escanea otra vez el QR.'); setTimeout(conectar, 2500); };
+  const peer = new window.Peer(RED);
+  let hecho = false, servidor = false;
+  const otra = e => {
+    if (hecho) return; hecho = true; clearTimeout(limite);
+    const habia = !!conn; conn = null; listo = false;
+    if (camara === 'lista') { Cam.reposo(); Cam.pantalla('grande'); }
+    try { peer.destroy(); } catch (x) {}
+    ayuda = e?.type === 'peer-unavailable' ? 'Ese código ya no vale. Escanea el QR que sale ahora en el ordenador.'
+      : !servidor ? 'No hay internet en este móvil. Reintentando...'
+      : habia ? 'Se ha cortado. Reintentando...'
+      : 'Vuestras redes no se dejan conectar entre sí. Poned el móvil y el ordenador en la misma wifi, o que el ordenador use la conexión compartida del móvil. Reintentando...';
+    pinta(); setTimeout(conectar, 2500);
+  };
+  const fuera = () => {
+    hecho = true; clearTimeout(limite); conn = null; listo = false; Cam.apagar(); Cam.pantalla('grande'); try { peer.destroy(); } catch (x) {}
+    setTimeout(() => { Cam.quitarBotones(); Cam.ui.cambiar.hidden = true; Cam.ui.saltar.hidden = false; Cam.ui.saltar.textContent = 'USAR ESTE'; Cam.ui.saltar.onclick = () => location.reload(); estado('ABIERTO EN OTRO SITIO', 'Este código se está usando en otra pestaña o en otro móvil.'); }, 50);
+  };
   const limite = setTimeout(otra, 15000);
   peer.on('open', () => {
-    const c = peer.connect('mhfc-cam-' + m[1], { serialization: 'json', reliable: true, metadata: { j } });
-    c.on('open', () => { clearTimeout(limite); conn = c; cuenta = GOLPES.map(() => 0); antes = {}; estado('CONECTADO', 'Elegid luchadores en el ordenador. Deja el móvil apoyado y ponte a unos 2 metros.'); });
-    c.on('data', d => { if (d?.t === 'calibra') calibrar(); else if (d?.t === 'centro') Cam.recentrar(); else if (d?.t === 'foto') mandarFoto(); });
+    servidor = true;
+    const c = peer.connect('mhfc-cam-' + m[1], { serialization: 'json', reliable: true, metadata: { j, v: 2 } });
+    c.on('open', () => { clearTimeout(limite); conn = c; ayuda = ''; enlace = 'Conectado con el ordenador.'; cuenta = GOLPES.map(() => 0); antes = {}; enviar({ t: 'est', s: camara }); pinta(); });
+    c.on('data', d => { if (d?.t === 'calibra') { if (camara === 'lista') calibrar(); } else if (d?.t === 'centro') Cam.recentrar(); else if (d?.t === 'foto') mandarFoto(); else if (d?.t === 'fuera') fuera(); });
     c.on('close', otra);
   });
   peer.on('error', otra);

@@ -13,7 +13,7 @@ const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 const centro = lm => (lm[11].x + lm[12].x + lm[23].x + lm[24].x) / 4;
 
 // 'granted', 'denied' o 'prompt' (también si el navegador no lo dice)
-async function estadoPermiso() { try { return (await navigator.permissions.query({ name: 'camera' })).state; } catch (e) { return 'prompt'; } }
+async function estadoPermiso() { try { return (await Promise.race([navigator.permissions.query({ name: 'camera' }), new Promise((_, mal) => setTimeout(mal, 1500))])).state; } catch (e) { return 'prompt'; } }
 
 function comoPermitir() {
   const u = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(u) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -21,7 +21,7 @@ function comoPermitir() {
   if (/Instagram|FBAN|FBAV|WhatsApp|TikTok|; wv\)/.test(u)) return 'Lo has abierto dentro de otra aplicación. Abre el enlace en ' + (ios ? 'Safari' : 'Chrome') + ' y vuelve a probar.';
   if (ios && /CriOS/.test(u)) return 'Ve a Ajustes del iPhone, Apps, Chrome y activa Cámara. Después pulsa REINTENTAR.';
   if (ios) return 'Ve a Ajustes del iPhone, Apps, Safari, Cámara y elige «Permitir» o «Preguntar». Después ' + (app ? 'cierra el juego del todo y vuelve a abrirlo.' : 'recarga la página y vuelve a probar.');
-  if (/Android/.test(u)) return 'Toca el icono que hay a la izquierda de la dirección, entra en Permisos y activa Cámara. Mira también que Chrome tenga la cámara permitida en los Ajustes del móvil.';
+  if (/Android/.test(u)) return '1. Toca el icono que hay a la izquierda de la dirección, entra en Permisos y permite la Cámara.\n2. Si ahí no sale: Ajustes del móvil, Aplicaciones, ' + (/SamsungBrowser/.test(u) ? 'Internet de Samsung' : /Firefox/.test(u) ? 'Firefox' : 'Chrome') + ', Permisos, Cámara, Permitir.\n3. Vuelve aquí y pulsa REINTENTAR.';
   return 'Pulsa el icono que hay junto a la dirección de la página, permite la cámara y vuelve a probar.';
 }
 
@@ -50,6 +50,7 @@ export const Cam = {
   moviles: false,       // las cámaras son dos móviles (net/Moviles.js)
   entrenado: false,     // ya se han practicado los movimientos desde que se encendió
   color: 0, alProgreso: null, alFotograma: null,
+  alEstado: null, extras: null,       // la página del móvil: avisar al ordenador y añadir sus botones de ayuda
   cam: null, ui: null, fin: null, bucleOn: false, escucha: null,
 
   // ---------- encender y apagar ----------
@@ -70,8 +71,9 @@ export const Cam = {
       // a pantalla completa el aviso del permiso puede quedar escondido
       if (permiso !== 'granted') { try { await (document.exitFullscreen || document.webkitExitFullscreen)?.call(document); } catch (e) {} }
       this.texto(permiso === 'granted' ? 'ENCENDIENDO LA CÁMARA...' : 'PULSA «PERMITIR» EN EL AVISO', permiso === 'granted' ? '' : 'Lo pregunta el navegador, arriba o en el centro de la pantalla.');
+      this.alEstado?.('permiso');
       let error = null, salta;
-      const intento = this.arrancar(() => { clearTimeout(aviso); this.quitarBotones(); this.texto('CARGANDO EL RECONOCIMIENTO...', 'Permiso concedido. La primera vez descarga unos 20 MB y puede tardar hasta un minuto.'); })
+      const intento = this.arrancar(() => { clearTimeout(aviso); this.quitarBotones(); this.alEstado?.('cargando'); this.texto('CARGANDO EL RECONOCIMIENTO...', 'Permiso concedido. La primera vez descarga unos 20 MB y puede tardar hasta un minuto.'); })
         .then(() => 'ok', e => { error = e; return 'error'; });
       // si el aviso no sale, no se queda esperando para siempre
       const atasco = new Promise(r => { salta = r; });
@@ -84,6 +86,7 @@ export const Cam = {
       if (r === 'error') {
         console.warn('Cámara:', error);
         const negado = error.name === 'NotAllowedError';
+        this.alEstado?.(negado ? 'bloqueada' : 'error');
         this.texto(negado ? 'LA CÁMARA ESTÁ BLOQUEADA' : 'CÁMARA NO DISPONIBLE', negado ? comoPermitir() : explicarError(error));
         if (await this.preguntar(['REINTENTAR', 'VOLVER'])) return this.salir();
       }
@@ -97,6 +100,7 @@ export const Cam = {
     return new Promise(r => {
       const caja = this.ui.caja.querySelector('.bot');
       rotulos.forEach((t, i) => { const b = document.createElement('button'); b.className = 'pasajero' + (i ? '' : ' principal'); b.textContent = t; b.onclick = () => { this.quitarBotones(); r(i); }; caja.append(b); });
+      this.extras?.(caja);
     });
   },
   quitarBotones() { this.ui.caja.querySelectorAll('.pasajero').forEach(b => b.remove()); },
@@ -105,6 +109,7 @@ export const Cam = {
     this.cam.flujo?.getVideoTracks()[0].addEventListener('ended', () => this.apagar());
   },
   apagar() {
+    if (this.activa) this.alEstado?.('espera');
     this.activa = this.entrenado = false; this.cam?.parar(); this.reposo(); this.jugadores = [];
     if (this.moviles) { this.moviles = false; Moviles.cerrar(); }
   },
@@ -200,12 +205,17 @@ export const Cam = {
     this.texto('UN MÓVIL POR JUGADOR', aviso);
     this.ui.qr.replaceChildren(...[0, 1].map(i => this.tarjetaQR(i))); this.ui.qr.hidden = false;
     const ok = await Promise.race([cancelado, new Promise(r => {
-      Moviles.alCambiar = () => { this.ui.qr.querySelectorAll('div').forEach((d, i) => d.classList.toggle('ok', Moviles.conectado(i))); if (Moviles.todos()) setTimeout(() => { if (Moviles.todos()) r(true); }, 700); };
+      Moviles.alCambiar = () => { this.ui.qr.querySelectorAll('div').forEach((d, i) => { d.classList.toggle('ok', Moviles.conectado(i)); d.querySelector('em').textContent = this.pasoMovil(i); }); if (Moviles.todos()) setTimeout(() => { if (Moviles.todos()) r(true); }, 700); };
     })]);
     Moviles.alCambiar = null; this.ui.qr.hidden = true; this.pantalla('oculta');
     if (!ok) { Moviles.cerrar(); return false; }
     this.moviles = this.activa = true;
     return true;
+  },
+  // qué le falta a cada móvil, para verlo desde el ordenador
+  pasoMovil(i) {
+    if (!Moviles.enlazado(i)) return 'ESCANÉAME';
+    return { espera: 'PULSA «ENCENDER CÁMARA» EN EL MÓVIL', permiso: 'PULSA «PERMITIR» EN EL MÓVIL', cargando: 'CARGANDO...', bloqueada: 'CÁMARA BLOQUEADA: MIRA EL MÓVIL', error: 'LA CÁMARA FALLA: MIRA EL MÓVIL', lista: 'LISTO' }[Moviles.lados[i].est];
   },
   tarjetaQR(i) {
     const d = document.createElement('div'), c = document.createElement('canvas'), n = document.createElement('span');
@@ -213,7 +223,7 @@ export const Cam = {
     const N = qr.getModuleCount(), q = 4, e = 6; c.width = c.height = (N + q * 2) * e;
     const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (qr.isDark(y, x)) g.fillRect((x + q) * e, (y + q) * e, e, e);
-    n.textContent = 'JUGADOR ' + (i + 1); n.style.color = COLOR[i]; d.append(n, c); d.dataset.enlace = Moviles.enlace(i);
+    n.textContent = 'JUGADOR ' + (i + 1); n.style.color = COLOR[i]; const s = document.createElement('em'); s.textContent = this.pasoMovil(i); d.append(n, c, s); d.dataset.enlace = Moviles.enlace(i);
     return d;
   },
   // cada móvil calibra a su jugador; aquí se ve cómo van, porque los dos miran esta pantalla

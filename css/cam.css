@@ -27,3 +27,6 @@
 #elegir button { width: min(86vw, 460px); padding: 15px 10px; font: 12px "Press Start 2P", monospace; color: #fff; background: #3a1c66; border: 2px solid #fff; cursor: pointer; }
 #elegir button:nth-of-type(1) { background: #1d8f4c; }
 #elegir button:focus-visible, #cam button:focus-visible { outline: 3px solid #3dd6ff; }
+#cam p { white-space: pre-line; }
+#cam .qr em { font: 9px/1.5 "Press Start 2P", monospace; color: #ffd23f; max-width: 34vw; text-align: center; min-height: 28px; }
+#cam .qr div.ok em { visibility: hidden; }

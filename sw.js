@@ -1,5 +1,5 @@
 // Generado por tools/build_sw.py
-const CACHE = 'amigo-fighter-20261231164558';
+const CACHE = 'amigo-fighter-20261231190832';
 const FILES = [
   "./",
   "./assets/juanval.webp",
@@ -75,6 +75,7 @@ const FILES = [
   "./src/net/Moviles.js",
   "./src/net/Net.js",
   "./src/net/netui.js",
+  "./src/net/red.js",
   "./src/pantalla.js",
   "./src/scenes/Boot.js",
   "./src/scenes/Cuadro.js",

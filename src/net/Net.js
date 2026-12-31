@@ -3,6 +3,7 @@
 //  · Los demás se unen con el código (o el QR) y se conectan directamente con él.
 //  · El anfitrión manda: lleva la sala, el cuadro del torneo y simula los combates.
 //    Los demás le envían sus botones y reciben lo que hay que pintar.
+import { RED } from './red.js';
 import { PERSONAJES } from '../config/roster.js';
 
 const PREFIX = 'amigofighter-';
@@ -39,7 +40,7 @@ export const Net = {
       this.role = 'host'; this.name = name; this.myPid = 'host';
       const intento = (n) => {
         const code = randCode();
-        const peer = new window.Peer(PREFIX + code, { debug: 0 });
+        const peer = new window.Peer(PREFIX + code, RED);
         let abierto = false;
         peer.on('open', () => {
           abierto = true; this.peer = peer; this.code = code;
@@ -63,7 +64,7 @@ export const Net = {
       this.close();
       if (!window.Peer) return reject(new Error('sin PeerJS'));
       this.role = 'guest'; this.name = name; this.code = code;
-      const peer = new window.Peer({ debug: 0 });
+      const peer = new window.Peer(RED);
       this.peer = peer;
       let hecho = false;
       const fallo = (e) => { if (hecho) return; hecho = true; clearTimeout(to); this.close(); reject(e); };
